@@ -1,9 +1,14 @@
 import json
+from unittest.mock import PropertyMock, patch
 
 import pytest
+from pydicom import Dataset
 
 from models import WorklistItem
 from relay_listener import RelayListener
+from services.dicom import PENDING
+from services.mwl.c_find import CFind
+from services.mwl.create_test_worklist_item import CreateTestWorklistItem
 from services.storage import MWLStorage
 
 
@@ -64,3 +69,39 @@ class TestRelayListenerProcessesActions:
         item = stored_items[0]
         assert item.accession_number == "ACC999999"
         assert item.patient_id == "999123456"
+
+    def test_test_item_for_real_modality_is_returned_by_c_find(self, listener_payload, tmp_dir):
+        """A manual test item without emulation is visible to a real modality."""
+        storage = MWLStorage(f"{tmp_dir}/test_worklist.db")
+        listener = RelayListener(storage)
+        payload = dict(listener_payload)
+        payload["action_type"] = "worklist.create_test_item"
+        payload["parameters"]["emulate_modality"] = False
+
+        assert listener.process_action(payload) == {"status": "created", "action_id": "action-12345"}
+
+        event = PropertyMock()
+        event.identifier = Dataset()
+        event.assoc.requestor.ae_title = "REAL_MODALITY"
+        responses = list(CFind(storage).call(event))
+        pending = [ds for status, ds in responses if status == PENDING]
+
+        assert [ds.AccessionNumber for ds in pending] == ["ACC999999"]
+
+    def test_emulated_test_item_is_hidden_from_c_find(self, listener_payload, tmp_dir):
+        """An internally emulated test item is not visible to a real modality."""
+        storage = MWLStorage(f"{tmp_dir}/test_worklist.db")
+        listener = RelayListener(storage)
+        payload = dict(listener_payload)
+        payload["action_type"] = "worklist.create_test_item"
+
+        with patch.object(CreateTestWorklistItem, "process_with_modality_emulator"):
+            assert listener.process_action(payload) == {"status": "created", "action_id": "action-12345"}
+
+        event = PropertyMock()
+        event.identifier = Dataset()
+        event.assoc.requestor.ae_title = "REAL_MODALITY"
+        responses = list(CFind(storage).call(event))
+        pending = [ds for status, ds in responses if status == PENDING]
+
+        assert pending == []

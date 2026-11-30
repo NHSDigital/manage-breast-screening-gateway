@@ -160,6 +160,30 @@ class TestRelayListener:
 
         storage_instance.update_status.assert_called_once_with("ACC999999", "IN PROGRESS")
 
+    @pytest.mark.parametrize(
+        ("emulate_modality", "expected_flag"),
+        [(True, True), (False, False), (None, True)],
+    )
+    def test_process_create_test_item_passes_internal_flag(
+        self, storage_instance, listener_payload, emulate_modality, expected_flag
+    ):
+        """Create test item actions pass the internal-test flag to the service."""
+        payload = dict(listener_payload)
+        payload["action_type"] = "worklist.create_test_item"
+        payload["parameters"].pop("emulate_modality", None)
+        if emulate_modality is not None:
+            payload["parameters"]["emulate_modality"] = emulate_modality
+
+        subject = RelayListener(storage_instance)
+        expected_response = {"status": "created", "action_id": "action-12345"}
+
+        with patch("relay_listener.CreateTestWorklistItem") as mock_service:
+            mock_service.return_value.call.return_value = expected_response
+            response = subject.process_action(payload)
+
+        assert response == expected_response
+        mock_service.return_value.call.assert_called_once_with(payload, is_internal_test_item=expected_flag)
+
     def test_process_action_missing_keys(self, storage_instance, listener_payload):
         """Process action missing keys."""
         subject = RelayListener(storage_instance)

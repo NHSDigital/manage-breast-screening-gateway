@@ -10,6 +10,8 @@ For a national rollout the integration will evolve. In particular, once the exis
 
 Image routes are also likely to broaden beyond direct-from-modality: for example, the gateway may need to retrieve current or prior images from the trust PACS, or receive images forwarded by the PACS. That would bring PACS-side configuration and support into scope alongside the modality-side work this document describes.
 
+We also anticipate a need for imaging orders. The current deployment does not place orders with trust systems: clinics (and their accession numbers) are imported from the existing screening system, and the filing of screening studies in the trust PACS relies on the trust's existing processes. Once that system is decommissioned, we expect Rubie to issue accession numbers itself and to place orders with the trust RIS or PACS so that screening studies are expected and filed correctly. The mechanism for this is not yet defined; it is flagged here as a further category of integration work, falling mainly on the RIS/PACS side.
+
 ## Background
 
 Rubie is an NHS England service that manages breast screening clinics. To connect it to imaging equipment, a small **gateway** is installed on a trust-provided Windows virtual machine on the hospital network. The gateway presents standard DICOM services to the modality.

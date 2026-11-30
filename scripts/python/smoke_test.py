@@ -17,7 +17,7 @@ from pynetdicom.sop_class import (
 )
 
 from services.dicom import PENDING, SUCCESS
-from services.mwl.create_worklist_item import CreateWorklistItem
+from services.mwl.create_test_worklist_item import CreateTestWorklistItem
 from services.storage import MWLStorage, PACSStorage
 
 logger = logging.getLogger(__name__)
@@ -120,11 +120,14 @@ def create_worklist_item(mwl_storage):
                     "study_description": "MAMMOGRAPHY",
                 },
                 "accession_number": TEST_ACCESSION_NUMBER,
-            }
+            },
+            # The smoke test supplies its own images, so it must not trigger
+            # the modality emulator, but its item is still internal.
+            "emulate_modality": False,
         },
     }
 
-    response = CreateWorklistItem(mwl_storage).call(payload)
+    response = CreateTestWorklistItem(mwl_storage).call(payload, is_internal_test_item=True)
     assert response == {"action_id": TEST_ACTION_ID, "status": "created"}
 
 

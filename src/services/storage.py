@@ -381,11 +381,12 @@ class MWLStorage(Storage):
                     (
                         "INSERT INTO worklist_items (accession_number, modality, patient_birth_date, "
                         "patient_id, patient_name, patient_sex, procedure_code, scheduled_date, "
-                        "scheduled_time, source_message_id, source_system_url, study_description, study_instance_uid"
+                        "scheduled_time, source_message_id, source_system_url, study_description, "
+                        "study_instance_uid, is_internal_test_item"
                         ") VALUES (:accession_number, :modality, :patient_birth_date, "
                         ":patient_id, :patient_name, :patient_sex, :procedure_code, "
                         ":scheduled_date, :scheduled_time, :source_message_id, :source_system_url, "
-                        ":study_description, :study_instance_uid)"
+                        ":study_description, :study_instance_uid, :is_internal_test_item)"
                     ),
                     worklist_item.__dict__,
                 )
@@ -403,6 +404,7 @@ class MWLStorage(Storage):
         scheduled_time: Optional[str] = None,
         patient_id: Optional[str] = None,
         patient_name: Optional[str] = None,
+        include_internal_test_items: bool = False,
     ) -> List[WorklistItem]:
         """
         Query worklist items with optional filters.
@@ -414,6 +416,7 @@ class MWLStorage(Storage):
             scheduled_time: Filter by scheduled time (HHMMSS, or range like "080000-170000")
             patient_id: Filter by patient ID
             patient_name: Filter by patient name
+            include_internal_test_items: Include internally emulated test items (hidden by default)
 
         Returns:
             List of WorklistItem instances matching the criteria
@@ -422,11 +425,14 @@ class MWLStorage(Storage):
             "SELECT accession_number, modality, patient_birth_date, patient_id, "
             "patient_name, patient_sex, procedure_code, scheduled_date, scheduled_time, "
             "source_message_id, source_system_url, study_description, "
-            "study_instance_uid, status, mpps_instance_uid "
+            "study_instance_uid, status, mpps_instance_uid, is_internal_test_item "
             "FROM worklist_items"
         )
         where_clauses = ["status NOT IN ('COMPLETED', 'DISCONTINUED')"]
         params = []
+
+        if not include_internal_test_items:
+            where_clauses.append("is_internal_test_item = 0")
 
         if accession_number:
             where_clauses.append("accession_number = ?")
@@ -506,7 +512,7 @@ class MWLStorage(Storage):
                     "SELECT accession_number, modality, patient_birth_date, patient_id, "
                     "patient_name, patient_sex, procedure_code, scheduled_date, scheduled_time, "
                     "source_message_id, source_system_url, study_description, "
-                    "study_instance_uid, status, mpps_instance_uid "
+                    "study_instance_uid, status, mpps_instance_uid, is_internal_test_item "
                     "FROM worklist_items WHERE accession_number = ?"
                 ),
                 (accession_number,),
@@ -640,8 +646,8 @@ class MWLStorage(Storage):
                 (
                     "SELECT accession_number, modality, patient_birth_date, patient_id, "
                     "patient_name, patient_sex, procedure_code, scheduled_date, scheduled_time, "
-                    "source_message_id, study_description, study_instance_uid, status, mpps_instance_uid "
-                    "FROM worklist_items WHERE mpps_instance_uid = ?"
+                    "source_message_id, study_description, study_instance_uid, status, mpps_instance_uid, "
+                    "is_internal_test_item FROM worklist_items WHERE mpps_instance_uid = ?"
                 ),
                 (mpps_instance_uid,),
             )

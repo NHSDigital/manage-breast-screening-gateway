@@ -19,6 +19,8 @@ The gateway instance will then send resulting emulated DICOM files back to Rubie
 
 These files contain sample images and test participant data. This allows us to verify that the gateway instance is processing worklist items correctly and that files can be uploaded to Rubie from within the hospital trust site.
 
+Test worklist items whose images are emulated internally by the gateway are flagged in the worklist database. C-FIND responses to regular modalities exclude them; only the internal `SMOKE_TEST_AET` caller (the smoke test and the modality emulator) can see them. Test items sent with `emulate_modality: false` are for a real modality and remain visible in C-FIND results, unless the caller explicitly requests an internal item (as the smoke test does while providing its own images). Only `CreateTestWorklistItem` can create internal test items; `CreateWorklistItem` always creates regular items.
+
 The test action is marked as completed by Rubie and this is visible in the Rubie Admin UI in order to verify a successful test.
 Any failures will be logged and visible in the Rubie Admin UI for investigation.
 

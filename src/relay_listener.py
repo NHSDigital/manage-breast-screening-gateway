@@ -139,7 +139,11 @@ class RelayListener:
         if action_name == "worklist.create_item":
             return CreateWorklistItem(self.storage).call(payload)
         if action_name == "worklist.create_test_item":
-            return CreateTestWorklistItem(self.storage).call(payload)
+            emulate_modality = payload.get("parameters", {}).get("emulate_modality", True)
+            # Only internally emulated items are hidden from C-FIND. A manual
+            # test with emulate_modality=false must remain visible so a real
+            # modality can display and process the worklist item.
+            return CreateTestWorklistItem(self.storage).call(payload, is_internal_test_item=bool(emulate_modality))
         if action_name == "worklist.update_status":
             return UpdateWorklistItemStatus(self.storage).call(payload)
 

@@ -277,6 +277,32 @@ class TestMWLStorage:
         assert len(results) == 1
         assert results[0] == item
 
+    def test_find_worklist_items_excludes_internal_test_items_by_default(self, mwl_storage, result):
+        """Internally emulated test items are hidden from regular worklist queries."""
+        regular_item = self._insert_item(mwl_storage, result)
+        test_item = self._insert_item(
+            mwl_storage,
+            {**result, "accession_number": "SMOKE-123456", "is_internal_test_item": True},
+        )
+
+        results = mwl_storage.find_worklist_items()
+
+        assert results == [regular_item]
+        assert test_item.is_internal_test_item is True
+
+    def test_find_worklist_items_can_include_internal_test_items(self, mwl_storage, result):
+        """Internally emulated test items are available when explicitly requested."""
+        self._insert_item(mwl_storage, result)
+        test_item = self._insert_item(
+            mwl_storage,
+            {**result, "accession_number": "SMOKE-123456", "is_internal_test_item": True},
+        )
+
+        results = mwl_storage.find_worklist_items(include_internal_test_items=True)
+
+        assert len(results) == 2
+        assert test_item in results
+
     @pytest.mark.parametrize(
         "query_param_name, query_param_value",
         [

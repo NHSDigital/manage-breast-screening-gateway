@@ -61,7 +61,15 @@ class WorklistItem:
     )
     scheduled_protocol_code_meaning: Optional[str] = field(default=None, doc="Code meaning for the scheduled protocol.")
 
+    is_internal_test_item: bool = field(
+        default=False,
+        doc="True for internally emulated test items, hidden from regular modality C-FIND queries.",
+    )
+
     def __post_init__(self):
+        # SQLite stores the flag as an integer, so normalise it back to a bool.
+        self.is_internal_test_item = bool(self.is_internal_test_item)
+
         if self.source_system_url:
             parsed_url = urlsplit(self.source_system_url)
             hostname = parsed_url.hostname

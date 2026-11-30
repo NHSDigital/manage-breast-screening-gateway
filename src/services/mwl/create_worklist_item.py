@@ -21,17 +21,12 @@ class CreateWorklistItem:
             procedure = item.get("procedure", {})
 
             self.storage.store_worklist_item(
-                WorklistItem(
+                self._build_worklist_item(
                     accession_number=accession_number,
-                    patient_id=participant.get("patient_id", participant.get("nhs_number")),
-                    patient_name=participant.get("name"),
-                    patient_birth_date=participant.get("birth_date"),
-                    patient_sex=participant.get("sex", ""),
-                    scheduled_date=scheduled.get("date"),
-                    scheduled_time=scheduled.get("time"),
-                    modality=procedure.get("modality"),
-                    study_description=procedure.get("study_description", ""),
-                    source_message_id=action_id,
+                    participant=participant,
+                    scheduled=scheduled,
+                    procedure=procedure,
+                    action_id=action_id,
                     source_system_url=payload.get("source_system_url"),
                 )
             )
@@ -46,3 +41,29 @@ class CreateWorklistItem:
         except Exception as e:
             logger.error(f"Failed to create worklist item: {e}")
             return {"status": "error", "message": str(e)}
+
+    def _build_worklist_item(
+        self,
+        *,
+        accession_number,
+        participant,
+        scheduled,
+        procedure,
+        action_id,
+        source_system_url: str | None,
+    ) -> WorklistItem:
+        """Build a regular worklist item; subclasses may customise test items."""
+        return WorklistItem(
+            accession_number=accession_number,
+            patient_id=participant.get("patient_id", participant.get("nhs_number")),
+            patient_name=participant.get("name"),
+            patient_birth_date=participant.get("birth_date"),
+            patient_sex=participant.get("sex", ""),
+            scheduled_date=scheduled.get("date"),
+            scheduled_time=scheduled.get("time"),
+            modality=procedure.get("modality"),
+            study_description=procedure.get("study_description", ""),
+            source_message_id=action_id,
+            source_system_url=source_system_url,
+            is_internal_test_item=False,
+        )

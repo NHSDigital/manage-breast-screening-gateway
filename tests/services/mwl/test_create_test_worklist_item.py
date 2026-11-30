@@ -43,6 +43,7 @@ class TestCreateTestWorklistItem:
                 study_description="MAMMOGRAPHY",
                 source_message_id="action-12345",
                 source_system_url="https://example.run-breast-screening.nhs.uk",
+                is_internal_test_item=True,
             )
         )
 
@@ -71,9 +72,39 @@ class TestCreateTestWorklistItem:
                 study_description="MAMMOGRAPHY",
                 source_message_id="action-12345",
                 source_system_url="https://example.run-breast-screening.nhs.uk",
+                is_internal_test_item=False,
             )
         )
 
+        mock_emulator.assert_not_called()
+
+    def test_call_uses_explicit_internal_test_item_flag(self, storage_instance, listener_payload):
+        """An explicit internal-test flag is passed through to storage."""
+        subject = CreateTestWorklistItem(storage_instance)
+        payload = dict(listener_payload)
+        payload["action_type"] = "worklist.create_test_item"
+
+        with patch.object(ModalityEmulator, "process_worklist_items") as mock_emulator:
+            response = subject.call(payload, is_internal_test_item=False)
+
+        assert response == {"action_id": "action-12345", "status": "created"}
+        stored_item = storage_instance.store_worklist_item.call_args.args[0]
+        assert stored_item.is_internal_test_item is False
+        # The flag controls C-FIND visibility; emulation remains payload-driven.
+        mock_emulator.assert_called_once()
+
+    def test_call_with_explicit_internal_flag_and_no_emulation(self, storage_instance, listener_payload):
+        """The smoke test can hide an item without triggering emulation."""
+        subject = CreateTestWorklistItem(storage_instance)
+        payload = dict(listener_payload)
+        payload["parameters"]["emulate_modality"] = False
+
+        with patch.object(ModalityEmulator, "process_worklist_items") as mock_emulator:
+            response = subject.call(payload, is_internal_test_item=True)
+
+        assert response == {"action_id": "action-12345", "status": "created"}
+        stored_item = storage_instance.store_worklist_item.call_args.args[0]
+        assert stored_item.is_internal_test_item is True
         mock_emulator.assert_not_called()
 
     def test_call_without_patient_name_returns_error(self, storage_instance, listener_payload):

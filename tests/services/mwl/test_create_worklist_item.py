@@ -23,6 +23,18 @@ class TestCreateWorklistItem:
         response = subject.call(listener_payload)
         assert response == {"action_id": "action-12345", "status": "created"}
 
+    def test_call_does_not_mark_internal_test_items(self, mwl_storage, listener_payload):
+        """Create worklist item: Regular items are always visible in C-FIND."""
+        subject = CreateWorklistItem(mwl_storage)
+
+        response = subject.call(listener_payload)
+        assert response == {"action_id": "action-12345", "status": "created"}
+
+        item = mwl_storage.get_worklist_item("ACC999999")
+        assert item is not None
+        assert item.is_internal_test_item is False
+        assert mwl_storage.find_worklist_items() == [item]
+
     def test_call_missing_action_id(self, mwl_storage, listener_payload):
         """Create worklist item: Call missing action id."""
         subject = CreateWorklistItem(mwl_storage)

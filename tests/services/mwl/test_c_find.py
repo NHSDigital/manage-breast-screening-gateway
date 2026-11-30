@@ -5,6 +5,7 @@ from unittest.mock import Mock
 import pytest
 from pydicom import Dataset
 
+from config import SMOKE_TEST_AET
 from services.dicom import CHARSET_UTF8, FAILURE, PENDING, SUCCESS
 from services.mwl.c_find import CFind
 from services.storage import WorklistItem
@@ -125,6 +126,7 @@ class TestCFind:
             scheduled_time=None,
             patient_id=None,
             patient_name=None,
+            include_internal_test_items=False,
         )
 
     def test_call_with_modality_filter(self, handler, mock_storage, mock_event):
@@ -144,6 +146,7 @@ class TestCFind:
             scheduled_time=None,
             patient_id=None,
             patient_name=None,
+            include_internal_test_items=False,
         )
 
     def test_call_with_date_filter(self, handler, mock_storage, mock_event):
@@ -162,6 +165,7 @@ class TestCFind:
             scheduled_time=None,
             patient_id=None,
             patient_name=None,
+            include_internal_test_items=False,
         )
 
     def test_call_with_time_filter(self, handler, mock_storage, mock_event):
@@ -180,6 +184,7 @@ class TestCFind:
             scheduled_date=None,
             patient_id=None,
             patient_name=None,
+            include_internal_test_items=False,
         )
 
     def test_call_with_patient_id_filter(self, handler, mock_storage, mock_event):
@@ -196,6 +201,7 @@ class TestCFind:
             scheduled_date=None,
             patient_id="9876543210",
             patient_name=None,
+            include_internal_test_items=False,
         )
 
     def test_call_with_patient_name_filter(self, handler, mock_storage, mock_event):
@@ -212,7 +218,27 @@ class TestCFind:
             scheduled_time=None,
             patient_id=None,
             patient_name="Smith*",
+            include_internal_test_items=False,
         )
+
+    def test_call_hides_internal_test_items_from_regular_modalities(self, handler, mock_storage, mock_event):
+        """C-FIND: Regular modalities do not see internally emulated test items."""
+        mock_storage.find_worklist_items.return_value = []
+
+        list(handler.call(mock_event))
+
+        kwargs = mock_storage.find_worklist_items.call_args.kwargs
+        assert kwargs["include_internal_test_items"] is False
+
+    def test_call_includes_internal_test_items_for_internal_test_client(self, handler, mock_storage, mock_event):
+        """C-FIND: The internal test AE can see internally emulated test items."""
+        mock_event.assoc.requestor.ae_title = SMOKE_TEST_AET
+        mock_storage.find_worklist_items.return_value = []
+
+        list(handler.call(mock_event))
+
+        kwargs = mock_storage.find_worklist_items.call_args.kwargs
+        assert kwargs["include_internal_test_items"] is True
 
     def test_call_handles_storage_exception(self, handler, mock_storage, mock_event):
         """C-FIND: Call handles storage exception."""

@@ -4,6 +4,7 @@ import pytest
 from pydicom import Dataset
 from pydicom.uid import generate_uid
 
+from config import SMOKE_TEST_AET
 from services.dicom import PENDING, SUCCESS
 from services.mwl.c_find import CFind
 from services.storage import MWLStorage, WorklistItem
@@ -310,3 +311,32 @@ class TestCFindReturnsWorklistItems:
         status, ds = results[1]
         assert status == SUCCESS
         assert ds is None
+
+    def test_cfind_hides_internal_test_items_from_regular_modalities(self, event, storage):
+        """Internally emulated test items are only returned to internal test clients."""
+        storage.store_worklist_item(
+            WorklistItem(
+                accession_number="SMOKE-123456",
+                patient_id="999999999",
+                patient_name="TEST^PATIENT",
+                patient_birth_date="19900101",
+                patient_sex="F",
+                scheduled_date="20240101",
+                scheduled_time="094500",
+                modality="MG",
+                procedure_code="12345-6",
+                study_description="MAMMOGRAPHY",
+                study_instance_uid=generate_uid(),
+                source_message_id="SMOKE-123456",
+                is_internal_test_item=True,
+            )
+        )
+
+        regular_results = list(CFind(storage).call(event))
+        regular_accessions = [ds.AccessionNumber for status, ds in regular_results if status == PENDING]
+        assert regular_accessions == ["ACC123456", "ACC234567"]
+
+        event.assoc.requestor.ae_title = SMOKE_TEST_AET
+        test_client_results = list(CFind(storage).call(event))
+        test_client_accessions = [ds.AccessionNumber for status, ds in test_client_results if status == PENDING]
+        assert test_client_accessions == ["ACC123456", "SMOKE-123456", "ACC234567"]

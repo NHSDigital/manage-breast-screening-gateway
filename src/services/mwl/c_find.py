@@ -10,6 +10,7 @@ from typing import Iterator, Tuple
 from pydicom import Dataset
 from pynetdicom import evt
 
+from config import SMOKE_TEST_AET
 from models import WorklistItem
 from services.dicom import CHARSET_UTF8, FAILURE, PENDING, SUCCESS
 from services.storage import MWLStorage
@@ -36,6 +37,9 @@ class CFind:
         """
         identifier = event.identifier
         requestor_aet = event.assoc.requestor.ae_title
+        # Internal test clients (the smoke test and modality emulator) need to
+        # see internally emulated test items; regular modalities must not.
+        include_internal_test_items = str(requestor_aet).strip() == SMOKE_TEST_AET
 
         logger.info(f"C-FIND request from {requestor_aet}")
 
@@ -65,6 +69,7 @@ class CFind:
                 scheduled_time=query_time if query_time else None,
                 patient_id=query_patient_id if query_patient_id else None,
                 patient_name=str(query_patient_name) if query_patient_name else None,
+                include_internal_test_items=include_internal_test_items,
             )
 
             logger.info("Found %s matching worklist items", len(items))

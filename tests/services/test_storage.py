@@ -245,6 +245,101 @@ class TestMWLStorage:
         assert user_version == 3
         assert any(column[1] == "new_column_3" for column in table_info)
 
+    def test_migration_flags_existing_smoke_items(self, db_file, tmp_dir):
+        """Upgrading from v2 flags legacy smoke items and hides them from regular queries."""
+        migrations_dir = tmp_dir / "migrations"
+        migrations_dir.mkdir()
+        source_dir = Path(__file__).parent.parent.parent / "src" / "database" / "worklist"
+        shutil.copy(source_dir / "001_initial_schema.sql", migrations_dir / "001_initial_schema.sql")
+        shutil.copy(
+            source_dir / "002_add_source_system_url_to_worklist_items.sql",
+            migrations_dir / "002_add_source_system_url_to_worklist_items.sql",
+        )
+
+        class Version2MWLStorage(MWLStorage):
+            @property
+            def migrations_path(self):
+                return str(migrations_dir)
+
+        storage = Version2MWLStorage(str(db_file))
+        with storage._get_connection() as conn:
+            assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
+            conn.executemany(
+                """
+                INSERT INTO worklist_items (
+                    accession_number, patient_id, patient_name, patient_birth_date,
+                    patient_sex, scheduled_date, scheduled_time, modality,
+                    study_description, procedure_code, status, source_message_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                [
+                    (
+                        "ACC-111111",
+                        "999111111",
+                        "SMOKE^SOURCE",
+                        "19900101",
+                        "F",
+                        "20240101",
+                        "094500",
+                        "MG",
+                        "MAMMOGRAPHY",
+                        "12345-6",
+                        "SCHEDULED",
+                        "SMOKE-111111",
+                    ),
+                    (
+                        "SMOKE-222222",  # gitleaks:allow
+                        "999222222",
+                        "SMOKE^ACCESSION",
+                        "19900101",
+                        "F",
+                        "20240101",
+                        "094500",
+                        "MG",
+                        "MAMMOGRAPHY",
+                        "12345-6",
+                        "SCHEDULED",
+                        "MSGID222222",
+                    ),
+                    (
+                        "ACC-333333",
+                        "999333333",
+                        "REGULAR^PATIENT",
+                        "19900101",
+                        "F",
+                        "20240101",
+                        "094500",
+                        "MG",
+                        "MAMMOGRAPHY",
+                        "12345-6",
+                        "SCHEDULED",
+                        "MSGID333333",
+                    ),
+                ],
+            )
+            conn.commit()
+
+        shutil.copy(
+            source_dir / "003_add_is_internal_test_item_to_worklist_items.sql",
+            migrations_dir / "003_add_is_internal_test_item_to_worklist_items.sql",
+        )
+
+        upgraded = Version2MWLStorage(str(db_file))
+        with upgraded._get_connection() as conn:
+            assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
+            flags = dict(conn.execute("SELECT accession_number, is_internal_test_item FROM worklist_items").fetchall())
+
+        assert flags == {"ACC-111111": 1, "SMOKE-222222": 1, "ACC-333333": 0}
+
+        visible = upgraded.find_worklist_items()
+        all_items = upgraded.find_worklist_items(include_internal_test_items=True)
+        assert [item.accession_number for item in visible] == ["ACC-333333"]
+        assert {item.accession_number: item.is_internal_test_item for item in all_items} == {
+            "ACC-111111": True,
+            "SMOKE-222222": True,
+            "ACC-333333": False,
+        }
+
     def test_store_worklist_item(self, mwl_storage, result):
         """Store worklist item."""
         item = WorklistItem(**result)

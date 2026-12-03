@@ -11,7 +11,7 @@
 | Situation | Action |
 |-----------|--------|
 | Test environment needs a fresh start | **Cleanup** |
-| VM is being decommissioned | **Cleanup** |
+| VM is being decommissioned | Follow the [Decommission runbook](decommission.md), which includes this cleanup plus the Azure Arc teardown |
 | Deployment is corrupted beyond repair | **Cleanup**, then redeploy with `-Bootstrap` |
 | Normal version upgrade | Use `deploy.ps1` instead -- do NOT clean up |
 | Need to revert to a previous version | Use `rollback.ps1` instead -- do NOT clean up |

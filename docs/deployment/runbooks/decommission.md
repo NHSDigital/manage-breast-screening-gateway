@@ -79,7 +79,7 @@ If there is no progress after ~10 minutes:
      --run-command-name decom-rmdir --yes
    ```
 
-## 3. Remove Arc extensions
+## 2. Remove Arc extensions
 
 Delete the machine's extensions while the agent is still connected, so
 they uninstall cleanly from the machine (typically
@@ -93,7 +93,7 @@ az connectedmachine extension delete \
   --machine-name "$MACHINE" --resource-group "$RG" --name <extension-name> --yes
 ```
 
-## 4. Disconnect the machine from Arc
+## 3. Disconnect the machine from Arc
 
 `scripts/powershell/disconnect-arc.ps1` runs `azcmagent disconnect
 --force-local-only` and uninstalls the Connected Machine agent, via a detached
@@ -107,7 +107,13 @@ az connectedmachine run-command create \
   --query "{output: instanceView.output, error: instanceView.error}" -o json
 ```
 
-## 5. Delete the Azure resource
+The machine leaves Arc ~20 seconds after the command reports back, so a
+follow-up `run-command delete` failing with `HCRP400: not connected` just
+confirms it worked; the stray run-command resource is removed with the machine
+in the next step. The task's outcome (including any failure) is logged on the
+machine at `C:\ProgramData\ArcDecommission\arc-decommission.log`.
+
+## 4. Delete the Azure resource
 
 ```bash
 az connectedmachine delete --name "$MACHINE" --resource-group "$RG" --yes
@@ -119,7 +125,7 @@ Verify the machine is gone and the survivors are the ones you expect:
 az connectedmachine list -g "$RG" --query "[].name" -o tsv
 ```
 
-## 6. Let Terraform remove the relay resources
+## 5. Let Terraform remove the relay resources
 
 The machine's Hybrid Connection (`hc-<machine-name>` on the
 `relay-manbrs-<env>` namespace) and its `Azure Relay Listener` role assignment
@@ -128,7 +134,7 @@ which auto-discovers machines from the Arc resource group. The next
 `terraform apply` for the environment will destroy them now that the
 machine is gone.
 
-## 7. Tidy the Manage side
+## 6. Tidy the Manage side
 
 In the Manage app, a `Relay` row may reference the machine via its
 `hybrid_connection_name` (`hc-<machine-name>`). Check Django admin and delete

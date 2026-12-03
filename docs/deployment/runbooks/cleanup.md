@@ -11,7 +11,7 @@
 | Situation | Action |
 |-----------|--------|
 | Test environment needs a fresh start | **Cleanup** |
-| VM is being decommissioned | **Cleanup** |
+| VM is being decommissioned | Follow the [Decommission runbook](decommission.md), which includes this cleanup plus the Azure Arc teardown |
 | Deployment is corrupted beyond repair | **Cleanup**, then redeploy with `-Bootstrap` |
 | Normal version upgrade | Use `deploy.ps1` instead -- do NOT clean up |
 | Need to revert to a previous version | Use `rollback.ps1` instead -- do NOT clean up |
@@ -22,6 +22,7 @@
 |------|------|
 | All `Gateway-*` Windows Services | Service Control Manager |
 | All `DicomGatewayMock` services (if present) | Service Control Manager |
+| All `Gateway-*` scheduled tasks (maintenance tasks registered by `deploy.ps1`) | Task Scheduler |
 | Gateway installation directory | `C:\Program Files\NHS\ManageBreastScreeningGateway` |
 | Mock installation directory (if present) | `C:\Apps\DicomGatewayMock` |
 | Temporary staging directories | `%TEMP%\gateway-deploy-staging-*` |
@@ -54,15 +55,17 @@ Get-Service Gateway-* | Format-Table Name, Status
 
 The script will:
 1. Stop and remove all matching Windows Services (via NSSM if available, `sc.exe` as fallback)
-2. Remove the `current` junction (junctions must be removed before their parent)
-3. Remove all installation directories recursively
-4. Remove any leftover staging directories in `%TEMP%`
+2. Unregister all matching scheduled tasks (the maintenance tasks)
+3. Remove the `current` junction (junctions must be removed before their parent)
+4. Remove all installation directories recursively
+5. Remove any leftover staging directories in `%TEMP%`
 
 ### 3. Verify
 
 ```powershell
-# No services should remain
+# No services or scheduled tasks should remain
 Get-Service Gateway-* -ErrorAction SilentlyContinue
+Get-ScheduledTask -TaskName "Gateway-*" -ErrorAction SilentlyContinue
 
 # Installation directory should be gone
 Test-Path "C:\Program Files\NHS\ManageBreastScreeningGateway"

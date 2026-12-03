@@ -107,11 +107,20 @@ az connectedmachine run-command create \
   --query "{output: instanceView.output, error: instanceView.error}" -o json
 ```
 
-The machine leaves Arc ~20 seconds after the command reports back, so a
-follow-up `run-command delete` failing with `HCRP400: not connected` just
-confirms it worked; the stray run-command resource is removed with the machine
-in the next step. The task's outcome (including any failure) is logged on the
-machine at `C:\ProgramData\ArcDecommission\arc-decommission.log`.
+The machine leaves Arc ~20 seconds after the command reports back. A follow-up
+`run-command delete` failing with `HCRP400: not connected` confirms the
+**disconnect** — not the agent uninstall, which runs after it and whose only
+record is the local log at
+`C:\Program Files\ArcDecommission\arc-decommission.log` (`done` is appended
+only when both steps succeeded). The stray run-command resource is removed
+with the machine in the next step.
+
+If the machine will be wiped or disposed of, a failed uninstall is moot: the
+agent is disconnected and cannot reconnect without re-onboarding credentials.
+If the trust is keeping the machine **without** reimaging it, arrange console
+access before this step, and have trust staff confirm the `done` log entry (or
+remove "Azure Connected Machine Agent" from installed apps) — Arc cannot
+retrieve the log after the disconnect.
 
 ## 4. Delete the Azure resource
 

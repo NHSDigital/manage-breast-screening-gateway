@@ -14,7 +14,7 @@
     resource is deleted separately afterwards with `az connectedmachine delete`.
 
     The task's outcome is logged to
-    C:\ProgramData\ArcDecommission\arc-decommission.log; "done" is appended
+    C:\Program Files\ArcDecommission\arc-decommission.log; "done" is appended
     only when the disconnect and the agent uninstall both succeeded.
 #>
 
@@ -26,19 +26,17 @@ Get-Service Gateway-* -ErrorAction SilentlyContinue |
     Format-Table Name, Status -AutoSize | Out-String | Write-Host
 Write-Host "Install dir still present (expect False): $(Test-Path 'C:\Program Files\NHS\ManageBreastScreeningGateway')"
 
-# Stage the payload in a directory writable only by SYSTEM and Administrators
-# (granted by SID so the ACL is locale-independent). A predictable path in a
-# world-writable directory would let an unprivileged local user plant or keep
-# a handle on the file that later runs as SYSTEM.
-$stageDir = "C:\ProgramData\ArcDecommission"
+# Stage the payload under Program Files: its ACL already restricts writes to
+# administrators, so there is no window in which an unprivileged local user
+# could pre-create, open, or overwrite the file that later runs as SYSTEM
+# (unlike ProgramData or Windows\Temp, where a predictable path is exposed).
+$stageDir = "C:\Program Files\ArcDecommission"
 if (Test-Path $stageDir) { Remove-Item $stageDir -Recurse -Force }
 New-Item -ItemType Directory -Path $stageDir | Out-Null
-icacls $stageDir /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" | Out-Null
-if ($LASTEXITCODE -ne 0) { throw "icacls on $stageDir failed with exit code $LASTEXITCODE" }
 
 $script = Join-Path $stageDir "arc-decommission.ps1"
 @'
-$log = "C:\ProgramData\ArcDecommission\arc-decommission.log"
+$log = "C:\Program Files\ArcDecommission\arc-decommission.log"
 try {
     $ErrorActionPreference = "Stop"
     Start-Sleep -Seconds 20
@@ -67,11 +65,14 @@ try {
 }
 '@ | Set-Content -Path $script -Encoding ASCII
 
-schtasks /Create /TN "ArcDecommission" /TR "powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script" /SC ONCE /ST 00:00 /RU SYSTEM /F | Out-Null
+# The staged path contains a space, so it must be quoted inside the task's
+# command line.
+$taskCommand = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + $script + '"'
+schtasks /Create /TN "ArcDecommission" /TR $taskCommand /SC ONCE /ST 00:00 /RU SYSTEM /F | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "schtasks /Create failed with exit code $LASTEXITCODE" }
 schtasks /Run /TN "ArcDecommission" | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "schtasks /Run failed with exit code $LASTEXITCODE" }
 
 Write-Host ""
 Write-Host "Detached disconnect+uninstall task started; the machine will leave Azure Arc in ~20 seconds."
-Write-Host "Outcome is logged on the machine at C:\ProgramData\ArcDecommission\arc-decommission.log."
+Write-Host "Outcome is logged on the machine at 'C:\Program Files\ArcDecommission\arc-decommission.log'."

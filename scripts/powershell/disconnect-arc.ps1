@@ -65,13 +65,20 @@ try {
 }
 '@ | Set-Content -Path $script -Encoding ASCII
 
-# The staged path contains a space, so it must be quoted inside the task's
-# command line.
-$taskCommand = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + $script + '"'
-schtasks /Create /TN "ArcDecommission" /TR $taskCommand /SC ONCE /ST 00:00 /RU SYSTEM /F | Out-Null
-if ($LASTEXITCODE -ne 0) { throw "schtasks /Create failed with exit code $LASTEXITCODE" }
-schtasks /Run /TN "ArcDecommission" | Out-Null
-if ($LASTEXITCODE -ne 0) { throw "schtasks /Run failed with exit code $LASTEXITCODE" }
+# Register and start via the ScheduledTasks cmdlets (as deploy.ps1 does): the
+# argument string is stored in the task definition structurally, so the space
+# in the staged path survives, and failures throw under
+# $ErrorActionPreference = "Stop". No trigger — the task runs on demand only.
+$action = New-ScheduledTaskAction `
+    -Execute "powershell.exe" `
+    -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$script`""
+Register-ScheduledTask `
+    -TaskName "ArcDecommission" `
+    -Action $action `
+    -User "SYSTEM" `
+    -RunLevel Highest `
+    -Force | Out-Null
+Start-ScheduledTask -TaskName "ArcDecommission"
 
 Write-Host ""
 Write-Host "Detached disconnect+uninstall task started; the machine will leave Azure Arc in ~20 seconds."

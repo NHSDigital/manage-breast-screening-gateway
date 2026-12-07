@@ -107,13 +107,25 @@ az connectedmachine run-command create \
   --query "{output: instanceView.output, error: instanceView.error}" -o json
 ```
 
-The machine leaves Arc ~20 seconds after the command reports back. A follow-up
-`run-command delete` failing with `HCRP400: not connected` confirms the
-**disconnect** — not the agent uninstall, which runs after it and whose only
-record is the local log at
+The machine leaves Arc ~20 seconds after the command reports back. Two ways to
+confirm the **disconnect**:
+
+- Immediately: a follow-up `run-command delete` failing with
+  `HCRP400: not connected`. The stray run-command resource is removed with
+  the machine in the next step.
+- After 15–30 minutes (the Azure-side status only changes once the agent's
+  heartbeat times out):
+
+  ```bash
+  az connectedmachine show --name "$MACHINE" --resource-group "$RG" \
+    --query status -o tsv   # expect: Disconnected
+  ```
+
+Neither confirms the agent **uninstall**, which runs after the disconnect and
+whose only record is the local log at
 `C:\Program Files\ArcDecommission\arc-decommission.log` (`done` is appended
-only when both steps succeeded). The stray run-command resource is removed
-with the machine in the next step.
+only when both steps succeeded; on success the payload removes its own
+scheduled task and script, leaving only the log).
 
 If the machine will be wiped or disposed of, a failed uninstall is moot: the
 agent is disconnected and cannot reconnect without re-onboarding credentials.

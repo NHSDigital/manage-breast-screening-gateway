@@ -15,7 +15,9 @@
 
     The task's outcome is logged to
     C:\Program Files\ArcDecommission\arc-decommission.log; "done" is appended
-    only when the disconnect and the agent uninstall both succeeded.
+    only when the disconnect and the agent uninstall both succeeded. On
+    success the payload then unregisters its own scheduled task and deletes
+    itself, leaving only the log.
 #>
 
 $ErrorActionPreference = "Stop"
@@ -63,6 +65,11 @@ try {
     "FAILED: $_ $(Get-Date -Format o)" | Add-Content $log
     exit 1
 }
+
+# Success: tidy up after ourselves, keeping only the log as the record of the
+# outcome.
+Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
+Unregister-ScheduledTask -TaskName "ArcDecommission" -Confirm:$false -ErrorAction SilentlyContinue
 '@ | Set-Content -Path $script -Encoding ASCII
 
 # Register and start via the ScheduledTasks cmdlets (as deploy.ps1 does): the

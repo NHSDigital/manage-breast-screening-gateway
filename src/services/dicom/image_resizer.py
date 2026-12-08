@@ -9,8 +9,22 @@ import os
 import numpy as np
 from PIL import Image
 from pydicom import Dataset
+from pydicom.pixels.processing import apply_voi_lut
 
 logger = logging.getLogger(__name__)
+
+# Mammography images are unsigned with an identity modality rescale, so a
+# viewer's display chain is the VOI LUT then polarity.
+VOI_LUT_KEYWORDS = (
+    "WindowCenter",
+    "WindowWidth",
+    "WindowCenterWidthExplanation",
+    "VOILUTFunction",
+    "VOILUTSequence",
+)
+# Padding values describe the stored pixels; after the transforms they would
+# point at real image content.
+PIXEL_PADDING_KEYWORDS = ("PixelPaddingValue", "PixelPaddingRangeLimit")
 
 
 class ImageResizer:
@@ -29,42 +43,44 @@ class ImageResizer:
             new_cols = int(self.thumbnail_size * aspect_ratio)
         return new_cols, new_rows
 
-    def _to_pil_image(self, pixel_array: np.ndarray, bits_allocated: int) -> tuple[Image.Image, dict]:
-        normalization_info = {}
+    def _displays_inverted(self, ds: Dataset) -> bool:
+        """In MONOCHROME1 greyscale, low pixel values display bright."""
+        return getattr(ds, "PhotometricInterpretation", "") == "MONOCHROME1"
 
-        if bits_allocated == 16:
-            pixel_min = pixel_array.min()
-            pixel_max = pixel_array.max()
-            normalization_info = {"pixel_min": pixel_min, "pixel_max": pixel_max}
+    def _white_point(self, ds: Dataset) -> float:
+        """The value that displays as white: the top of an explicit LUT's
+        output, otherwise of the stored pixel range (windowing maps into
+        it, and without any VOI the stored values already lie in it)."""
+        bits = ds.VOILUTSequence[0].LUTDescriptor[2] if "VOILUTSequence" in ds else ds.BitsStored
+        return float(2**bits - 1)
 
-            if pixel_max > pixel_min:
-                pixel_array_8bit = ((pixel_array - pixel_min) / (pixel_max - pixel_min) * 255).astype(np.uint8)
-            else:
-                # Handle uniform images (all same value)
-                pixel_array_8bit = np.zeros_like(pixel_array, dtype=np.uint8)
-            img = Image.fromarray(pixel_array_8bit, mode="L")
-        else:
-            img = Image.fromarray(pixel_array, mode="L")
+    def _to_display_values(self, ds: Dataset) -> np.ndarray:
+        """Stored pixels to brightness in [0, 1], as a viewer would show them."""
+        values = apply_voi_lut(ds.pixel_array, ds).astype(np.float32)
+        white = self._white_point(ds)
+        if self._displays_inverted(ds):
+            values = white - values
+        return np.clip(values / white, 0.0, 1.0)
 
-        return img, normalization_info
+    def _to_pil_image(self, ds: Dataset) -> Image.Image:
+        """An 8-bit greyscale image of the pixels as displayed."""
+        display = self._to_display_values(ds)
+        return Image.fromarray((display * 255).astype(np.uint8), mode="L")
 
-    def _from_pil_image(self, img: Image.Image, bits_allocated: int, normalization_info: dict) -> np.ndarray:
-        resized_array = np.array(img)
+    def _from_pil_image(self, img: Image.Image, ds: Dataset) -> np.ndarray:
+        """Scale back into the declared pixel range so BitsStored/HighBit stay true."""
+        declared_max = 2**ds.BitsStored - 1
+        dtype = np.uint8 if ds.BitsAllocated == 8 else np.uint16
+        return np.rint(np.array(img).astype(np.float32) / 255 * declared_max).astype(dtype)
 
-        # For 16-bit images, scale back to 16-bit range
-        if bits_allocated == 16:
-            pixel_min = normalization_info.get("pixel_min", 0)
-            pixel_max = normalization_info.get("pixel_max", 0)
-
-            if pixel_max > pixel_min:
-                resized_array = (resized_array.astype(np.float32) / 255 * (pixel_max - pixel_min) + pixel_min).astype(
-                    np.uint16
-                )
-            else:
-                # Keep uniform image as is
-                resized_array = resized_array.astype(np.uint16)
-
-        return resized_array
+    def _mark_transforms_applied(self, ds: Dataset) -> None:
+        """Describe the output pixels as what they now are: bright is high,
+        nothing left for a viewer to apply."""
+        for keyword in VOI_LUT_KEYWORDS + PIXEL_PADDING_KEYWORDS:
+            ds.pop(keyword, None)
+        ds.PhotometricInterpretation = "MONOCHROME2"
+        if "PresentationLUTShape" in ds:
+            ds.PresentationLUTShape = "IDENTITY"
 
     def resize(self, ds: Dataset) -> Dataset:
         original_rows = ds.Rows
@@ -82,18 +98,18 @@ class ImageResizer:
         logger.info(f"Resizing from {original_cols}x{original_rows} to {new_cols}x{new_rows}")
 
         # Convert DICOM to PIL Image
-        pixel_array = ds.pixel_array
-        img, normalization_info = self._to_pil_image(pixel_array, ds.BitsAllocated)
+        img = self._to_pil_image(ds)
 
         # Resize
         img_resized = img.resize((new_cols, new_rows), Image.Resampling.LANCZOS)
 
         # Convert back to DICOM pixel data
-        resized_array = self._from_pil_image(img_resized, ds.BitsAllocated, normalization_info)
+        resized_array = self._from_pil_image(img_resized, ds)
 
         # Update dataset
         ds.PixelData = resized_array.tobytes()
         ds.Rows = new_rows
         ds.Columns = new_cols
+        self._mark_transforms_applied(ds)
 
         return ds

@@ -51,7 +51,16 @@ foreach ($pattern in $ServicePatterns) {
     }
 }
 
-# 2. Remove Installation Directories
+# 2. Remove Scheduled Tasks (maintenance tasks registered by deploy.ps1)
+foreach ($pattern in $ServicePatterns) {
+    $tasks = Get-ScheduledTask -TaskName $pattern -ErrorAction SilentlyContinue
+    foreach ($task in $tasks) {
+        Write-Host "Removing Scheduled Task: $($task.TaskName)" -ForegroundColor Yellow
+        Unregister-ScheduledTask -TaskName $task.TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    }
+}
+
+# 3. Remove Installation Directories
 foreach ($path in $Paths) {
     if (Test-Path $path) {
         Write-Host "Removing Directory: $path" -ForegroundColor Yellow
@@ -71,7 +80,7 @@ foreach ($path in $Paths) {
     }
 }
 
-# 3. Clean Staging / Temp
+# 4. Clean Staging / Temp
 $tempStaging = Join-Path $env:TEMP "gateway-deploy-staging-*"
 Get-Item $tempStaging -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 

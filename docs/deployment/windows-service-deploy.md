@@ -130,7 +130,7 @@ The standard process is **fix-forward** -- deploy a corrected version using `dep
 
 ## Cleanup
 
-To completely reset the VM, see the [Cleanup Runbook](./runbooks/cleanup.md).
+To completely reset the VM, see the [Cleanup Runbook](./runbooks/cleanup.md). To retire a machine permanently, including its Azure Arc registration, see the [Decommission Runbook](./runbooks/decommission.md).
 
 ## Logs
 

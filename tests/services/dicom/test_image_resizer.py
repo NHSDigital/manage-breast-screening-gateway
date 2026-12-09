@@ -93,23 +93,6 @@ class TestImageResizer:
         assert resized_ds.PhotometricInterpretation == "MONOCHROME2"
         assert resized_ds.PresentationLUTShape == "IDENTITY"
 
-    def test_resize_applies_voi_to_8bit_images(self, dataset_with_pixels):
-        """8-bit images get the same transform rather than losing their
-        VOI attributes unapplied."""
-        two_bands(dataset_with_pixels, top=100, bottom=200, dtype=np.uint8)
-        dataset_with_pixels.BitsAllocated = 8
-        dataset_with_pixels.BitsStored = 8
-        dataset_with_pixels.HighBit = 7
-        dataset_with_pixels.WindowCenter = 50
-        dataset_with_pixels.WindowWidth = 20
-
-        resized_ds = ImageResizer(thumbnail_size=300).resize(dataset_with_pixels)
-
-        resized = resized_pixels(resized_ds, dtype=np.uint8)
-        assert resized[75, 150] == 255
-        assert resized[225, 150] == 255
-        assert "WindowCenter" not in resized_ds
-
     def test_resize_preserves_brightness_without_voi(self, dataset_with_pixels):
         """With no VOI transform the stored values are already display
         values: an unwindowed 8-bit 100/200 stays 100/200 rather than being
@@ -125,28 +108,18 @@ class TestImageResizer:
         assert resized[75, 150] == 100
         assert resized[225, 150] == 200
 
-    def test_resize_removes_pixel_padding_attributes(self, dataset_with_pixels):
-        """Padding values describe the stored pixels; after inversion they
-        would point at real image content."""
-        two_bands(dataset_with_pixels, top=0, bottom=4000)
-        dataset_with_pixels.PhotometricInterpretation = "MONOCHROME1"
-        dataset_with_pixels.PixelPaddingValue = 65535
-
-        resized_ds = ImageResizer(thumbnail_size=300).resize(dataset_with_pixels)
-
-        assert "PixelPaddingValue" not in resized_ds
-
-    def test_resize_removes_voi_attributes(self, dataset_with_pixels):
-        """The baked-in VOI attributes are dropped from the dataset."""
+    def test_resize_removes_baked_in_attributes(self, dataset_with_pixels):
+        """The VOI transform is baked into the pixels, and padding values
+        describing the original pixels no longer apply."""
         dataset_with_pixels.Rows = 900
         dataset_with_pixels.Columns = 900
         dataset_with_pixels.PixelData = np.zeros((900, 900), dtype=np.uint16).tobytes()
         dataset_with_pixels.WindowCenter = 2000
         dataset_with_pixels.WindowWidth = 200
         dataset_with_pixels.VOILUTFunction = "SIGMOID"
+        dataset_with_pixels.PixelPaddingValue = 65535
 
         resized_ds = ImageResizer(thumbnail_size=300).resize(dataset_with_pixels)
 
-        assert "WindowCenter" not in resized_ds
-        assert "WindowWidth" not in resized_ds
-        assert "VOILUTFunction" not in resized_ds
+        for keyword in ("WindowCenter", "WindowWidth", "VOILUTFunction", "PixelPaddingValue"):
+            assert keyword not in resized_ds

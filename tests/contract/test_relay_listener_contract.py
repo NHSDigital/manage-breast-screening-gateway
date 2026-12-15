@@ -31,9 +31,6 @@ def pact():
     pact.write_file(PACT_DIR)
 
 
-
-
-
 def _create_item_payload():
     return {
         "action_id": match.regex("action-12345", regex=r"^.+$"),
@@ -77,9 +74,17 @@ def _update_status_payload():
     }
 
 
+def _health_payload():
+    return {
+        "schema_version": match.integer(1),
+        "action_id": match.regex("hc-123", regex=r"^.+$"),
+        "action_type": "health",
+    }
+
+
 class TestRelayListenerWorklistContract:
     def test_consume_worklist_action_messages(self, pact: Pact, tmp_dir):
-        """Contract: relay listener consumes worklist create and update status actions."""
+        """Contract: relay listener consumes worklist create, update status, and health actions."""
         storage = MWLStorage(db_path=f"{tmp_dir}/contract_worklist.db")
         listener = RelayListener(storage)
 
@@ -94,6 +99,12 @@ class TestRelayListenerWorklistContract:
             .upon_receiving("a worklist.update_status action", interaction="Async")
             .given("a worklist item exists for the accession number")
             .with_body(_update_status_payload())
+        )
+        (
+            pact
+            .upon_receiving("a health check action", interaction="Async")
+            .given("the gateway is running")
+            .with_body(_health_payload())
         )
 
         def handler(body: str | bytes | None, metadata: dict):
@@ -137,6 +148,13 @@ class TestRelayListenerWorklistContract:
                     "accession_number": accession_number,
                     "status": "updated",
                 }
+            elif action_type == "health":
+                response = listener.process_action(payload)
+
+                assert response["status"] == "ok"
+                assert response["action_id"] == payload["action_id"]
+                assert {"healthy", "version", "listener_uptime_seconds", "checks"} <= set(response["health"])
+                assert {"mwl_port", "pacs_port", "disk"} <= set(response["health"]["checks"])
             else:
                 raise AssertionError(f"Unexpected action_type: {action_type}")
 

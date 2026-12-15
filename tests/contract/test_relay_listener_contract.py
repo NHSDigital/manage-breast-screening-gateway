@@ -37,12 +37,15 @@ def _create_item_payload():
         "action_type": "worklist.create_item",
         "source_system_url": match.regex(
             "https://example.run-breast-screening.nhs.uk",
-            regex=r"^https?://.+$",
+            regex=(
+                r"^(?:https://(?:[A-Za-z0-9-]+\.)*run-breast-screening\.nhs\.uk|https?://localhost)"
+                r"(?::\d+)?(?:[/?#].*)?$"
+            ),
         ),
         "parameters": {
             "worklist_item": {
                 "participant": {
-                    "nhs_number": match.regex("999123456", regex=r"^\d{10}$"),
+                    "nhs_number": match.regex("9990000018", regex=r"^\d{10}$"),
                     "name": match.regex("SMITH^JANE", regex=r"^.+$"),
                     "birth_date": match.regex("19900202", regex=r"^\d{8}$"),
                     "sex": match.regex("F", regex=r"^[A-Z]$"),
@@ -68,7 +71,7 @@ def _update_status_payload():
         "parameters": {
             "worklist_item": {
                 "accession_number": match.regex("ACC999999", regex=r"^.+$"),
-                "status": match.regex("IN PROGRESS", regex=r"^(SCHEDULED|IN PROGRESS|COMPLETED|DISCONTINUED)$"),
+                "status": "IN PROGRESS",
             }
         },
     }

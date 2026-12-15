@@ -88,6 +88,9 @@ test-unit: # Run unit tests (use ARGS="<args>" for additional options) @Testing
 test-integration:
 	uv run pytest -m "integration" $(ARGS)
 
+test-contract: # Run contract tests @Testing
+	uv run pytest -m "contract" $(ARGS)
+
 test-lint: # Lint files (check only, as CI does) @Testing
 	uv run ruff check .
 	uv run ruff format --check .

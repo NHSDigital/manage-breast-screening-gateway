@@ -46,7 +46,14 @@ param(
     [string]$EnvContentB64 = "",
 
     [Parameter()]
-    [string]$Environment = "prod"
+    [string]$Environment = "prod",
+
+    # Appended to service, firewall rule and scheduled task names so several
+    # instances (each with its own BaseInstallPath) can coexist on one machine,
+    # e.g. "-pr-42". Leave empty for the standard install.
+    [Parameter()]
+    [ValidatePattern('^(-[A-Za-z0-9]+)*$')]
+    [string]$InstanceSuffix = ""
 )
 
 Set-StrictMode -Version Latest
@@ -349,13 +356,13 @@ foreach ($dir in @($releasesDir, $dataDir, $logsDir)) {
 }
 
 $services = @(
-    @{ Name = "Gateway-Relay"; Script = "relay_listener.py" },
-    @{ Name = "Gateway-PACS"; Script = "pacs_main.py" },
-    @{ Name = "Gateway-MWL"; Script = "mwl_main.py" },
-    @{ Name = "Gateway-Upload"; Script = "upload_main.py" }
+    @{ Name = "Gateway-Relay$InstanceSuffix"; Script = "relay_listener.py" },
+    @{ Name = "Gateway-PACS$InstanceSuffix"; Script = "pacs_main.py" },
+    @{ Name = "Gateway-MWL$InstanceSuffix"; Script = "mwl_main.py" },
+    @{ Name = "Gateway-Upload$InstanceSuffix"; Script = "upload_main.py" }
 )
 if (($Environment -ne "prod") -and ($Environment -ne "preprod")) {
-    $services += @{ Name = "Gateway-Emulator"; Script = "modality_emulator.py" }
+    $services += @{ Name = "Gateway-Emulator$InstanceSuffix"; Script = "modality_emulator.py" }
 }
 
 # -- Extraction ---------------------------------------------------------------
@@ -516,8 +523,8 @@ New-Item -ItemType Junction -Path $currentJunction -Target $versionDir -Force | 
 # -- Firewall rules -----------------------------------------------------------
 # Ports are read from the .env this deployment wrote, so the rules always
 # match what the services bind; the defaults are only a fallback for a
-# missing entry. Rule names must match FIREWALL_RULE_NAMES in
-# src/services/health.py, which verifies their presence.
+# missing entry. Rule names must match FIREWALL_RULE_NAMES (plus the instance
+# suffix) in src/services/health.py, which verifies their presence.
 
 function Get-EnvPort {
     param([string]$EnvPath, [string]$Name, [int]$Default)
@@ -529,8 +536,8 @@ function Get-EnvPort {
 }
 
 $firewallRules = @(
-    @{ Name = "Rubie Gateway MWL";  Port = (Get-EnvPort -EnvPath $envFilePath -Name "MWL_PORT" -Default 104) },
-    @{ Name = "Rubie Gateway PACS"; Port = (Get-EnvPort -EnvPath $envFilePath -Name "PACS_PORT" -Default 11112) }
+    @{ Name = "Rubie Gateway MWL$InstanceSuffix";  Port = (Get-EnvPort -EnvPath $envFilePath -Name "MWL_PORT" -Default 104) },
+    @{ Name = "Rubie Gateway PACS$InstanceSuffix"; Port = (Get-EnvPort -EnvPath $envFilePath -Name "PACS_PORT" -Default 11112) }
 )
 foreach ($rule in $firewallRules) {
     $existing = Get-NetFirewallRule -DisplayName $rule.Name -ErrorAction SilentlyContinue
@@ -614,14 +621,16 @@ if (-not $cutoverFailed) {
 
 if (-not $cutoverFailed) {
     $maintenanceScriptPath = Join-Path $BaseInstallPath "current\scripts\powershell\maintenance.ps1"
+    $maintenanceArgs = "-ExecutionPolicy Bypass -File `"$maintenanceScriptPath`" -BaseInstallPath `"$BaseInstallPath`""
+    if ($InstanceSuffix) { $maintenanceArgs += " -InstanceSuffix `"$InstanceSuffix`"" }
     $backupMWLAction = New-ScheduledTaskAction `
         -Execute "powershell.exe" `
-        -Argument "-ExecutionPolicy Bypass -File `"$maintenanceScriptPath`" -Action BackupMWLDatabase"
+        -Argument "$maintenanceArgs -Action BackupMWLDatabase"
 
     $backupMWLTrigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At 2AM
 
     Register-ScheduledTask `
-        -TaskName "Gateway-MWL-Maintenance" `
+        -TaskName "Gateway-MWL-Maintenance$InstanceSuffix" `
         -Action $backupMWLAction `
         -Trigger $backupMWLTrigger `
         -User "SYSTEM" `
@@ -630,12 +639,12 @@ if (-not $cutoverFailed) {
 
     $backupPACSAction = New-ScheduledTaskAction `
         -Execute "powershell.exe" `
-        -Argument "-ExecutionPolicy Bypass -File `"$maintenanceScriptPath`" -Action BackupPACSDatabase"
+        -Argument "$maintenanceArgs -Action BackupPACSDatabase"
 
     $backupPACSTrigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At 2:15AM
 
     Register-ScheduledTask `
-        -TaskName "Gateway-PACS-Maintenance" `
+        -TaskName "Gateway-PACS-Maintenance$InstanceSuffix" `
         -Action $backupPACSAction `
         -Trigger $backupPACSTrigger `
         -User "SYSTEM" `
@@ -644,11 +653,11 @@ if (-not $cutoverFailed) {
 
     $rotateLogsAction = New-ScheduledTaskAction `
         -Execute "powershell.exe" `
-        -Argument "-ExecutionPolicy Bypass -File `"$maintenanceScriptPath`" -Action RotateLogs"
+        -Argument "$maintenanceArgs -Action RotateLogs"
 
     $rotateLogsTrigger = New-ScheduledTaskTrigger -Daily -At 2:30AM
     Register-ScheduledTask `
-        -TaskName "Gateway-Logs-Maintenance" `
+        -TaskName "Gateway-Logs-Maintenance$InstanceSuffix" `
         -Action $rotateLogsAction `
         -Trigger $rotateLogsTrigger `
         -User "SYSTEM" `

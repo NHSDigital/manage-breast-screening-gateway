@@ -19,11 +19,12 @@ PORT_CHECK_TIMEOUT_SECONDS = 0.5
 DISK_MINIMUM_FREE_BYTES = 1 * 1024**3  # 1 GiB
 DISK_MINIMUM_FREE_PERCENT = 5.0
 # Service names must match the NSSM services installed by
-# scripts/powershell/deploy.ps1.
+# scripts/powershell/deploy.ps1, which appends config.instance_suffix().
 SIBLING_SERVICES = ("Gateway-MWL", "Gateway-PACS", "Gateway-Upload")
 SERVICE_QUERY_TIMEOUT_SECONDS = 2
 _SERVICE_STATE_RUNNING = 4  # SERVICE_RUNNING in the Windows Service Control Manager
-# Rule names must match those created by scripts/powershell/deploy.ps1.
+# Rule names must match those created by scripts/powershell/deploy.ps1, which
+# appends config.instance_suffix().
 FIREWALL_RULE_NAMES = ("Rubie Gateway MWL", "Rubie Gateway PACS")
 # Get-NetFirewallRule cold-loads the CIM/NetSecurity stack, which can take
 # several seconds on a busy VM.
@@ -81,7 +82,8 @@ def _services_check() -> dict | None:
     """State of the services"""
     if platform.system() != "Windows":
         return None
-    states = {name: _service_state(name) for name in SIBLING_SERVICES}
+    suffix = config.instance_suffix()
+    states = {f"{name}{suffix}": _service_state(f"{name}{suffix}") for name in SIBLING_SERVICES}
     return {"ok": all(s["ok"] for s in states.values()), "services": states}
 
 
@@ -90,7 +92,7 @@ def _firewall_check() -> dict | None:
     if platform.system() != "Windows":
         return None
 
-    names = ",".join(f"'{name}'" for name in FIREWALL_RULE_NAMES)
+    names = ",".join(f"'{name}{config.instance_suffix()}'" for name in FIREWALL_RULE_NAMES)
     command = (
         f"(Get-NetFirewallRule -DisplayName {names} -ErrorAction SilentlyContinue"
         " | Where-Object { $_.Enabled -eq 'True' }).Count"

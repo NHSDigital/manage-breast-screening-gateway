@@ -10,13 +10,20 @@
     Executed on the Arc-enabled VM via az connectedmachine run-command.
 #>
 
+[CmdletBinding()]
+param(
+    [string]$BaseInstallPath = 'C:\Program Files\NHS\ManageBreastScreeningGateway',
+    [ValidatePattern('^(-[A-Za-z0-9]+)*$')]
+    [string]$InstanceSuffix = ''
+)
+
 $ErrorActionPreference = 'Stop'
 
 Write-Output "=== Gateway Smoke Test ==="
 
 # -- Service check ------------------------------------------------------------
 
-$serviceNames = 'Gateway-PACS', 'Gateway-MWL', 'Gateway-Upload', 'Gateway-Relay'
+$serviceNames = 'Gateway-PACS', 'Gateway-MWL', 'Gateway-Upload', 'Gateway-Relay' | ForEach-Object { "$_$InstanceSuffix" }
 foreach ($name in $serviceNames) {
     $svc = Get-Service -Name $name -ErrorAction Stop
     if ($svc.Status -ne 'Running') {
@@ -27,7 +34,7 @@ foreach ($name in $serviceNames) {
 
 # -- DICOM C-FIND and C-STORE -------------------------------------------------
 
-$installPath = 'C:\Program Files\NHS\ManageBreastScreeningGateway\current'
+$installPath = Join-Path $BaseInstallPath 'current'
 if (-not (Test-Path $installPath)) {
     throw "Gateway install path not found: $installPath"
 }

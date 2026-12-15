@@ -7,6 +7,7 @@
 #
 # Usage: bash scripts/bash/smoke_test.sh <environment>
 #   environment: dev | preprod | prod
+#   INSTANCE_NAME (env var, optional): test the named instance (e.g. pr-42) instead of the standard install
 #
 # Prerequisites:
 #   - Azure login (az login or OIDC via GitHub Actions)
@@ -18,10 +19,18 @@ ENVIRONMENT="${1:?Usage: smoke_test.sh <environment>}"
 
 # shellcheck source=/dev/null
 source "infrastructure/environments/${ENVIRONMENT}/variables.sh"
+# shellcheck source=scripts/bash/instance_config.sh
+source "$(dirname "${BASH_SOURCE[0]}")/instance_config.sh"
 
 RESOURCE_GROUP="rg-mbsgw-${ENVIRONMENT}-uks-arc-enabled-servers"
 LOCATION="uksouth"
 SCRIPT_CONTENT=$(cat scripts/powershell/smoke_test.ps1)
+
+# Script parameters, only for a named instance; the standard install uses the script defaults.
+SCRIPT_PARAMETERS=()
+if [[ -n "$INSTANCE_SUFFIX" ]]; then
+  SCRIPT_PARAMETERS=(--parameters "[{\"name\":\"InstanceSuffix\",\"value\":\"${INSTANCE_SUFFIX}\"},{\"name\":\"BaseInstallPath\",\"value\":\"${BASE_PATH_WIN//\\/\\\\}\"}]")
+fi
 
 echo "Installing connectedmachine CLI extension..."
 az extension add --name connectedmachine --yes --output none 2>/dev/null || true
@@ -55,6 +64,7 @@ run_smoke_test() {
     --resource-group "${RESOURCE_GROUP}" \
     --location "${LOCATION}" \
     --script "${SCRIPT_CONTENT}" \
+    ${SCRIPT_PARAMETERS[@]+"${SCRIPT_PARAMETERS[@]}"} \
     --output none ) &
 
     echo "--- Waiting for smoke test to complete on ${machine} ---"

@@ -213,6 +213,10 @@ For each ring:
 
 > **Why embed `deploy.ps1` in `source.script` rather than passing it as a parameter?** PowerShell parameters travel on the Windows command line (32,767-char limit). The ~40 KB base64-encoded script would exceed this limit, causing silent 1-second failures. Embedding in `source.script` (ARM limit ~4 MB) avoids this entirely. The local file is read at deploy time via `jq --rawfile` in [`deploy_arc_ring.sh`](https://github.com/NHSDigital/manage-breast-screening-gateway/blob/main/scripts/bash/deploy_arc_ring.sh).
 
+#### Named instances
+
+Setting `INSTANCE_NAME` (e.g. `make ci review deploy-app RELEASE_TAG=pr-42 INSTANCE_NAME=pr-42`, or the `prNumber` ADO pipeline parameter) deploys an independent instance alongside other installations. [`instance_config.sh`](https://github.com/NHSDigital/manage-breast-screening-gateway/blob/main/scripts/bash/instance_config.sh) derives `INSTANCE_SUFFIX` (`-pr-42`) and the install folder (`...\ManageBreastScreeningGateway\pr-42`). The suffix is appended to the Windows service, firewall rule, scheduled task and relay hybrid connection (`hc-<machine>-pr-42`) names, and is written to `.env` as `INSTANCE_SUFFIX` so the health check finds them. Pass `MWL_PORT`, `PACS_PORT`, `MWL_AET` and `PACS_AET` as environment variables to override the defaults. The relay hybrid connection must already exist. With `INSTANCE_NAME` empty, behaviour is unchanged.
+
 ---
 
 ## 8. Arc Run Command Execution

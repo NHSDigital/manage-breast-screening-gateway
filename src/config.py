@@ -16,6 +16,15 @@ RUBIE_DOMAIN = "run-breast-screening.nhs.uk"
 SMOKE_TEST_AET = "SMOKE_TEST_AET"
 
 
+def instance_suffix() -> str:
+    """Suffix appended to Windows service, firewall rule and scheduled task names.
+
+    Empty for the standard install; e.g. "-pr-42" when several independent
+    instances of the gateway share one machine.
+    """
+    return os.getenv("INSTANCE_SUFFIX", "")
+
+
 def mwl_db_path() -> str:
     return os.getenv("MWL_DB_PATH", "/var/lib/pacs/worklist.db")
 

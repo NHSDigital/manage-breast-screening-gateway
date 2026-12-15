@@ -19,6 +19,11 @@ parameters:
     type: string
     default: ""
 
+  - name: prNumber
+    displayName: PR number to deploy for review apps
+    type: string
+    default: ""
+
 
 stages:
   - stage: ${{ parameters.environment }}
@@ -52,7 +57,7 @@ stages:
                       export ARM_USE_OIDC=true
                       export ARM_USE_AZUREAD=true
                       export GITHUB_TOKEN="${{ parameters.githubToken }}"
-                      make ci ${{ parameters.environment }} deploy-app RELEASE_TAG="${{ parameters.releaseTag }}"
+                      make ci ${{ parameters.environment }} deploy-app RELEASE_TAG="${{ parameters.releaseTag }}" INSTANCE_NAME="${{ parameters.prNumber }}"
 
                 - task: AzureCLI@2
                   displayName: Run gateway app smoke test in ${{ parameters.environment }}
@@ -68,4 +73,4 @@ stages:
                       export ARM_USE_OIDC=true
                       export ARM_USE_AZUREAD=true
                       export GITHUB_TOKEN="${{ parameters.githubToken }}"
-                      make ci ${{ parameters.environment }} smoke-test
+                      make ci ${{ parameters.environment }} smoke-test INSTANCE_NAME="${{ parameters.prNumber }}"

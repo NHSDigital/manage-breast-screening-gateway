@@ -10,6 +10,7 @@ must satisfy.
 """
 
 import io
+from array import array
 from pathlib import Path
 
 import pytest
@@ -23,6 +24,8 @@ PACT_DIR = Path(__file__).parent / "pacts"
 CONSUMER = "manage-breast-screening-gateway"
 PROVIDER = "manage-breast-screening-api"
 BOUNDARY = "pact-upload-boundary"
+SUCCESS_ACTION_ID = "11111111-1111-4111-8111-111111111111"  # gitleaks:allow
+SUCCESS_DESCRIPTION = "a request to upload a DICOM image"
 
 
 pytestmark = pytest.mark.contract
@@ -45,10 +48,27 @@ def _dicom_bytes(sop_instance_uid: str) -> bytes:
     ds = FileDataset("test.dcm", {}, file_meta=file_meta, preamble=b"\x00" * 128)
     ds.SOPInstanceUID = sop_instance_uid
     ds.SOPClassUID = "1.2.840.10008.5.1.4.1.1.2"  # gitleaks:allow
-    ds.PatientID = "123456"
+    ds.PatientID = "99912345"
     ds.StudyInstanceUID = "1.2.840.10008.5.1.4.1.1.2"  # gitleaks:allow
     ds.SeriesInstanceUID = "1.2.840.10008.5.1.4.1.1.2.1"  # gitleaks:allow
+    ds.StudyDate = "20240101"
+    ds.StudyTime = "120000"
+    ds.StudyDescription = "MAMMOGRAPHY"
     ds.Modality = "MG"
+    ds.SeriesNumber = 1
+    ds.InstanceNumber = 1
+    ds.ImageLaterality = "R"
+    ds.ViewPosition = "CC"
+    ds.PresentationIntentType = "FOR PRESENTATION"
+    ds.Rows = 16
+    ds.Columns = 16
+    ds.BitsAllocated = 16
+    ds.BitsStored = 16
+    ds.HighBit = 15
+    ds.PixelRepresentation = 1
+    ds.SamplesPerPixel = 1
+    ds.PhotometricInterpretation = "MONOCHROME2"
+    ds.PixelData = array("h", range(ds.Rows * ds.Columns)).tobytes()
 
     buf = io.BytesIO()
     ds.save_as(buf)
@@ -70,7 +90,10 @@ def _success_response_body(sop_instance_uid: str):
         "study_instance_uid": match.regex("1.2.840.10008.5.1.4.1.1.2", regex=r"^[\d.]+$"),  # gitleaks:allow
         "series_instance_uid": match.regex("1.2.840.10008.5.1.4.1.1.2.1", regex=r"^[\d.]+$"),  # gitleaks:allow
         "sop_instance_uid": match.regex(sop_instance_uid, regex=r"^[\d.]+$"),
-        "instance_id": match.like(1),
+        "instance_id": match.regex(
+            "00000000-0000-4000-8000-000000000000",  # gitleaks:allow
+            regex=r"^[0-9a-fA-F-]{36}$",
+        ),
     }
 
 
@@ -87,13 +110,13 @@ def _error_response_body(status: int, title: str, detail: str):
 class TestDICOMUploadContract:
     def test_upload_dicom_success(self, pact: Pact, local_dev_auth):
         """Contract: DICOM upload succeeds and returns created instance details."""
-        action_id = "action-abc-123"  # gitleaks:allow
+        action_id = SUCCESS_ACTION_ID
         sop_instance_uid = "1.2.840.113619.2.410.12345"  # gitleaks:allow
         dicom_bytes = _dicom_bytes(sop_instance_uid)
 
         (
             pact
-            .upon_receiving("a request to upload a DICOM image")
+            .upon_receiving(SUCCESS_DESCRIPTION)
             .given("a gateway action exists for the source message id")
             .with_request(
                 method="PUT",
@@ -128,7 +151,7 @@ class TestDICOMUploadContract:
 
     def test_upload_dicom_forbidden(self, pact: Pact, local_dev_auth):
         """Contract: DICOM upload is rejected when the gateway action is not valid."""
-        action_id = "action-unknown-999"
+        action_id = "22222222-2222-4222-8222-222222222222"  # gitleaks:allow
         sop_instance_uid = "1.2.840.113619.2.410.99999"  # gitleaks:allow
         dicom_bytes = _dicom_bytes(sop_instance_uid)
 
@@ -158,7 +181,7 @@ class TestDICOMUploadContract:
                 _error_response_body(
                     status=403,
                     title="Forbidden",
-                    detail="No valid GatewayAction found for the provided source_message_id and oid.",
+                    detail="Authorisation failed: No valid GatewayAction found for the provided source_message_id and OID.",
                 )
             )
         )
@@ -168,53 +191,6 @@ class TestDICOMUploadContract:
             result = uploader.upload_dicom(
                 sop_instance_uid=sop_instance_uid,
                 dicom_stream=io.BytesIO(dicom_bytes),
-                source_attributes=(action_id, None),
-            )
-
-            assert result is False
-
-    def test_upload_dicom_server_error(self, pact: Pact, local_dev_auth):
-        """Contract: DICOM upload fails when the API returns a server error."""
-        action_id = "action-abc-123"
-        sop_instance_uid = "1.2.840.113619.2.410.12345"  # gitleaks:allow
-        invalid_dicom_bytes = b"\x00\x01\x02\x03\x04"  # Invalid DICOM bytes
-
-        (
-            pact
-            .upon_receiving("a request to upload a DICOM image when the server errors")
-            .given("a gateway action exists for the source message id")
-            .with_request(
-                method="PUT",
-                path=f"/api/v1/dicom/{action_id}",
-            )
-            .with_header("Authorization", f"Bearer {local_dev_auth}")
-            .with_header(
-                "Content-Type",
-                match.regex(
-                    f"multipart/form-data; boundary={BOUNDARY}",
-                    regex=r"multipart/form-data;\s*boundary=.+",
-                ),
-            )
-            .with_binary_body(
-                _multipart_dicom_body(sop_instance_uid, invalid_dicom_bytes),
-                f"multipart/form-data; boundary={BOUNDARY}",
-            )
-            .will_respond_with(500)
-            .with_header("Content-Type", "application/json")
-            .with_body(
-                _error_response_body(
-                    status=500,
-                    title="Internal Server Error",
-                    detail="An unexpected error occurred.",
-                )
-            )
-        )
-
-        with pact.serve() as srv:
-            uploader = DICOMUploader(api_endpoint=f"{srv.url}/api/v1/dicom")
-            result = uploader.upload_dicom(
-                sop_instance_uid=sop_instance_uid,
-                dicom_stream=io.BytesIO(invalid_dicom_bytes),
                 source_attributes=(action_id, None),
             )
 

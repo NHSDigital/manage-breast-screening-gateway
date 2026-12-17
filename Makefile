@@ -5,7 +5,7 @@ include scripts/terraform/terraform.mk
 
 .PHONY: clean config dependencies githooks-config githooks-run help test test-lint test-unit lint _install-uv \
 	up down restart logs build rebuild run run-pacs run-mwl run-listener run-upload ps shell docker-clean \
-	package deploy-app \
+	package deploy-app teardown-instance \
 	review dev preprod prod
 .SILENT: help
 
@@ -24,9 +24,13 @@ package: # Create release package @Operations
 
 GATEWAY_RINGS ?= ring0
 
-deploy-app: # Deploy gateway app to the target environment - make <env> deploy-app RELEASE_TAG=<tag> @Operations
+deploy-app: # Deploy gateway app to the target environment - make <env> deploy-app RELEASE_TAG=<tag> [INSTANCE_NAME=pr-42] @Operations
 	@[ -n "$(RELEASE_TAG)" ] || (echo "ERROR: RELEASE_TAG is required. Usage: make <env> deploy-app RELEASE_TAG=<tag>"; exit 1)
 	scripts/bash/deploy_stage.sh "$(ENV_CONFIG)" "$(GATEWAY_RINGS)" "$(RELEASE_TAG)"
+
+teardown-instance: # Remove a named gateway instance - make <env> teardown-instance INSTANCE_NAME=pr-42 @Operations
+	@[ -n "$(INSTANCE_NAME)" ] || (echo "ERROR: INSTANCE_NAME is required. Usage: make <env> teardown-instance INSTANCE_NAME=pr-42"; exit 1)
+	for ring in $(GATEWAY_RINGS); do scripts/bash/teardown_instance.sh "$(ENV_CONFIG)" "$$ring" "$(INSTANCE_NAME)" || exit 1; done
 
 clean: # Clean-up project resources @Operations
 	@echo "Cleaning up..."

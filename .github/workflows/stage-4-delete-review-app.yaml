@@ -1,0 +1,62 @@
+name: Delete review app
+
+on:
+  workflow_call:
+    inputs:
+      commit_sha:
+        description: Commit SHA used to trigger the ADO pipeline
+        required: true
+        type: string
+      branch_name:
+        description: Git branch containing commit_sha
+        required: false
+        default: "main"
+        type: string
+      pr_number:
+        description: Review app instance name to delete (e.g. pr-123)
+        required: true
+        type: string
+
+jobs:
+  delete:
+    name: Delete
+    runs-on: ubuntu-latest
+    environment: review
+    permissions:
+      id-token: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Azure login
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Call delete review app pipeline
+        env:
+          ENVIRONMENT: review
+          COMMIT_SHA: ${{ inputs.commit_sha }}
+          BRANCH_NAME: ${{ inputs.branch_name }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          ADO_PROJECT: ${{ github.event.repository.name }}
+        run: |
+          source "infrastructure/environments/${ENVIRONMENT}/variables.sh"
+          SOURCE_BRANCH="${BRANCH_NAME:-main}"
+
+          echo "Starting Azure DevOps pipeline \"Delete Review App - ${ENVIRONMENT}\"..."
+          RUN_ID=$(az pipelines run \
+            --branch "${SOURCE_BRANCH}" \
+            --commit-id "${COMMIT_SHA}" \
+            --name "Delete Review App - ${ENVIRONMENT}" \
+            --org https://dev.azure.com/nhse-dtos \
+            --project "${ADO_PROJECT}" \
+            --parameters environment="${ENVIRONMENT}" pool="${ADO_MANAGEMENT_POOL}" prNumber="${PR_NUMBER}" \
+            --output tsv --query id)
+
+          echo "See pipeline run in Azure DevOps: https://dev.azure.com/nhse-dtos/${ADO_PROJECT}/_build/results?buildId=${RUN_ID}&view=results"
+
+          scripts/bash/wait_ado_pipeline.sh "$RUN_ID" https://dev.azure.com/nhse-dtos "${ADO_PROJECT}"

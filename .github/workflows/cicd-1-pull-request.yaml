@@ -60,4 +60,5 @@ jobs:
       release_tag: pr-${{ github.event.pull_request.number }}
       commit_sha: ${{ github.event.pull_request.head.sha }}
       branch_name: ${{ github.event.pull_request.head.ref }}
+      pr_number: pr-${{ github.event.pull_request.number }}
     secrets: inherit

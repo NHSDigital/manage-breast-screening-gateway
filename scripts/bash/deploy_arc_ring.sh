@@ -110,6 +110,13 @@ while IFS= read -r MACHINE_JSON; do
     ALLOWED_CALLING_AETS=$(echo "$MACHINE_JSON" | jq -r '.allowedCallingAets // empty')
     echo "Preparing deploy for $MACHINE ($LOCATION)..."
 
+    # Named instances get their own hybrid connection (Terraform only manages the
+    # standard hc-<machine> one), so a PR's relay listener never competes with the
+    # standard instance for relay traffic. The machine identity needs the Listener role.
+    if [[ -n "$INSTANCE_SUFFIX" ]]; then
+        scripts/bash/provision_instance_relay.sh "$ENVIRONMENT" "$ARC_RG" "$MACHINE" "$INSTANCE_SUFFIX"
+    fi
+
     # Build .env, then base64-encode to pass newlines as a run command parameter.
     # NOTE: Arc Run Command drops protectedParameters for inline source.script,
     # so EnvContentB64 travels as a regular parameter (base64-encoded, not plain text).

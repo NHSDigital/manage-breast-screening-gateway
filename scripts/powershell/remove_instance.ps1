@@ -1,0 +1,58 @@
+#Requires -Version 5.1
+<#
+.SYNOPSIS
+    Remove a named gateway instance (e.g. pr-42) from this machine.
+.DESCRIPTION
+    Stops and removes the instance's Windows services, firewall rules and scheduled
+    tasks, then deletes its install folder. Refuses to run without an InstanceSuffix
+    so it can never remove the standard install.
+    Executed on the Arc-enabled VM via an Arc Run Command.
+#>
+
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)]
+    [ValidatePattern('^(-[A-Za-z0-9]+)+$')]
+    [string]$InstanceSuffix,
+
+    [Parameter(Mandatory)]
+    [string]$BaseInstallPath
+)
+
+$ErrorActionPreference = "Stop"
+
+$standardPath = "C:\Program Files\NHS\ManageBreastScreeningGateway"
+if ($BaseInstallPath.TrimEnd('\') -eq $standardPath) {
+    throw "Refusing to remove the standard install at $BaseInstallPath"
+}
+if (-not $BaseInstallPath.StartsWith("$standardPath\")) {
+    throw "BaseInstallPath must be a subfolder of $standardPath"
+}
+
+$nssmExe = Get-Command nssm.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+
+foreach ($name in "Gateway-Relay", "Gateway-PACS", "Gateway-MWL", "Gateway-Upload", "Gateway-Emulator") {
+    $svcName = "$name$InstanceSuffix"
+    if (-not (Get-Service -Name $svcName -ErrorAction SilentlyContinue)) { continue }
+    Write-Output "Removing service $svcName"
+    Stop-Service -Name $svcName -Force -ErrorAction SilentlyContinue
+    if ($nssmExe) { & $nssmExe remove $svcName confirm 2>&1 | Out-Null } else { & sc.exe delete $svcName | Out-Null }
+}
+
+foreach ($rule in "Rubie Gateway MWL", "Rubie Gateway PACS") {
+    Get-NetFirewallRule -DisplayName "$rule$InstanceSuffix" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+}
+
+foreach ($task in "Gateway-MWL-Maintenance", "Gateway-PACS-Maintenance", "Gateway-Logs-Maintenance") {
+    Unregister-ScheduledTask -TaskName "$task$InstanceSuffix" -Confirm:$false -ErrorAction SilentlyContinue
+}
+
+if (Test-Path $BaseInstallPath) {
+    Write-Output "Deleting $BaseInstallPath"
+    # The `current` junction must be removed first so Remove-Item doesn't follow it
+    $junction = Join-Path $BaseInstallPath "current"
+    if (Test-Path $junction) { (Get-Item $junction).Delete() }
+    Remove-Item -Path $BaseInstallPath -Recurse -Force -Confirm:$false
+}
+
+Write-Output "Instance $InstanceSuffix removed"

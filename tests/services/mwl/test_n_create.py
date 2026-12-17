@@ -27,6 +27,10 @@ class TestNCreate:
         return storage
 
     @pytest.fixture
+    def notifier(self):
+        return MagicMock()
+
+    @pytest.fixture
     def event(self, sop_instance_uid):
         event = MagicMock()
 
@@ -116,11 +120,34 @@ class TestNCreate:
         assert status == PROCESSING_FAILURE
         assert ds is None
 
-    def test_ncreate_missing_accession_number(self, storage, event):
-        """N-CREATE missing accession number."""
+    def test_ncreate_acknowledges_an_unscheduled_procedure(self, storage, notifier, event):
+        """No accession number means a patient registered on the modality; accept and ignore it."""
         del event.attribute_list.ScheduledStepAttributesSequence[0].AccessionNumber
 
-        status, ds = NCreate(storage).call(event)
+        status, ds = NCreate(storage, notifier).call(event)
 
-        assert status == MISSING_ATTRIBUTE
-        assert ds is None
+        assert status == SUCCESS
+        assert ds is not None
+        storage.update_status.assert_not_called()
+        notifier.notify_in_background.assert_not_called()
+
+    def test_ncreate_notifies_manage_that_imaging_started(self, storage, notifier, event, sop_instance_uid):
+        """A started step is reported."""
+        event.attribute_list.PerformedProcedureStepStartDate = "20261216"
+        event.attribute_list.PerformedProcedureStepStartTime = "104200"
+
+        status, _ = NCreate(storage, notifier).call(event)
+
+        assert status == SUCCESS
+        notifier.notify_in_background.assert_called_once_with(
+            "source-msg-id", "IN PROGRESS", sop_instance_uid, "2026-12-16T10:42:00"
+        )
+
+    def test_ncreate_does_not_notify_for_unknown_accession(self, storage, notifier, event):
+        """Don't tell Rubie about an item it doesn't know about."""
+        storage.update_status.return_value = None
+
+        status, _ = NCreate(storage, notifier).call(event)
+
+        assert status == SUCCESS
+        notifier.notify_in_background.assert_not_called()

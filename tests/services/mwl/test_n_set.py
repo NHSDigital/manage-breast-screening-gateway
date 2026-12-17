@@ -10,7 +10,6 @@ from services.dicom import (
     MISSING_ATTRIBUTE,
     PROCESSING_FAILURE,
     SUCCESS,
-    UNKNOWN_SOP_INSTANCE,
 )
 from services.mwl.n_set import NSet
 
@@ -48,8 +47,8 @@ class TestNSet:
         assert status == INVALID_ATTRIBUTE
         assert ds is None
 
-    def test_unknown_sop_instance_returns_unknown(self, mock_storage, event, requested_sop_instance_uid):
-        """Unknown SOP instance returns unknown."""
+    def test_unknown_sop_instance_is_acknowledged(self, mock_storage, event, requested_sop_instance_uid):
+        """A step we never recorded is acknowledged so the modality does not retry it."""
         event.request.RequestedSOPInstanceUID = requested_sop_instance_uid
         event.attribute_list.PerformedProcedureStepStatus = "COMPLETED"
 
@@ -57,9 +56,10 @@ class TestNSet:
 
         status, ds = NSet(mock_storage).call(event)
 
-        assert status == UNKNOWN_SOP_INSTANCE
-        assert ds is None
+        assert status == SUCCESS
+        assert ds.SOPInstanceUID == requested_sop_instance_uid
         mock_storage.get_worklist_item_by_mpps_instance_uid.assert_called_once_with(requested_sop_instance_uid)
+        mock_storage.update_status.assert_not_called()
 
     def test_database_update_failure_returns_processing_failure(self, mock_storage, event, requested_sop_instance_uid):
         """Database update failure returns processing failure."""

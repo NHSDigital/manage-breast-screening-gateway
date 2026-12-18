@@ -61,7 +61,7 @@ def provider_config():
 
 @pytest.fixture(scope="module")
 def pact_file():
-    """Regenerate the pact so verification always uses the current consumer tests."""
+    """Regenerate only the DICOM API pact, leaving other modules' pacts intact."""
     PACT_FILE.unlink(missing_ok=True)
     result = subprocess.run(
         [sys.executable, "-m", "pytest", str(CONSUMER_TEST), "-q", "--no-cov"],

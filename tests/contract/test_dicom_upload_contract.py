@@ -21,6 +21,7 @@ from pydicom.uid import ExplicitVRLittleEndian
 from services.dicom.dicom_uploader import DICOMUploader
 
 PACT_DIR = Path(__file__).parent / "pacts"
+PACT_FILE = PACT_DIR / "manage-breast-screening-gateway-manage-breast-screening-api.json"
 CONSUMER = "manage-breast-screening-gateway"
 PROVIDER = "manage-breast-screening-api"
 BOUNDARY = "pact-upload-boundary"
@@ -29,6 +30,13 @@ SUCCESS_DESCRIPTION = "a request to upload a DICOM image"
 
 
 pytestmark = pytest.mark.contract
+
+
+@pytest.fixture(scope="module", autouse=True)
+def clean_generated_pact():
+    """Start fresh for this module only; pacts from other contract modules are left intact."""
+    PACT_DIR.mkdir(parents=True, exist_ok=True)
+    PACT_FILE.unlink(missing_ok=True)
 
 
 @pytest.fixture

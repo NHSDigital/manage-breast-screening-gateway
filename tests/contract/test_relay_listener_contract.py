@@ -17,10 +17,18 @@ from relay_listener import RelayListener
 from services.storage import MWLStorage
 
 PACT_DIR = Path(__file__).parent / "pacts"
+PACT_FILE = PACT_DIR / "manage-breast-screening-gateway-manage-breast-screening.json"
 CONSUMER = "manage-breast-screening-gateway"
 PROVIDER = "manage-breast-screening"
 
 pytestmark = pytest.mark.contract
+
+
+@pytest.fixture(scope="module", autouse=True)
+def clean_generated_pact():
+    """Start fresh for this module only; pacts from other contract modules are left intact."""
+    PACT_DIR.mkdir(parents=True, exist_ok=True)
+    PACT_FILE.unlink(missing_ok=True)
 
 
 @pytest.fixture(scope="module")

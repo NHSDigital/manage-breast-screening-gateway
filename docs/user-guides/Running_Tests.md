@@ -8,8 +8,10 @@ make test
 ```
 
 This runs:
-- Unit tests (pytest)
+- Unit and integration tests (pytest), excluding contract tests
 - Linting (ruff + pyright)
+
+Contract tests are run separately with `make test-contract`.
 
 ## Unit Tests Only
 
@@ -31,6 +33,20 @@ make test-unit ARGS="-k test_function_name"
 # Generate HTML coverage report
 make test-unit ARGS="--cov-report=html"
 # View at: htmlcov/index.html
+```
+
+## Integration Tests Only
+
+```bash
+make test-integration
+```
+
+Contract tests are excluded from both `make test-unit` and `make test-integration`.
+
+## Contract Tests Only
+
+```bash
+make test-contract
 ```
 
 ## Linting Only
@@ -78,7 +94,10 @@ Mark tests by type:
 ```python
 @pytest.mark.unit          # Unit test (default)
 @pytest.mark.integration   # Integration test
+@pytest.mark.contract      # Contract test (run with make test-contract)
 ```
+
+Contract tests are deselected by the unit and integration test commands.
 
 ## Coverage Reports
 

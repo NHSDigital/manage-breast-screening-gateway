@@ -83,10 +83,10 @@ reset-worklist: # Reset worklist database @Operations
 test: test-unit test-integration test-lint # Run all tests @Testing
 
 test-unit: # Run unit tests (use ARGS="<args>" for additional options) @Testing
-	uv run pytest -m "not integration" $(ARGS)
+	uv run pytest -m "not integration and not contract" $(ARGS)
 
-test-integration:
-	uv run pytest -m "integration" $(ARGS)
+test-integration: # Run integration tests @Testing
+	uv run pytest -m "integration and not contract" $(ARGS)
 
 test-contract: # Run contract tests @Testing
 	uv run pytest -m "contract" $(ARGS)

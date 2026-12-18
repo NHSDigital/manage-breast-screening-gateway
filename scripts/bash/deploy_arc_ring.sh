@@ -15,11 +15,18 @@ ARC_RG="rg-${APP_SHORT_NAME}-${ENVIRONMENT}-uks-arc-enabled-servers"
 
 RELAY_NAMESPACE_HOSTNAME="relay-manbrs-${ENVIRONMENT}.servicebus.windows.net"
 
-# Use forward slashes — Python handles these fine on Windows and avoids .env escaping issues
-BASE_PATH="C:/Program Files/NHS/ManageBreastScreeningGateway"
+# Per-instance settings (INSTANCE_NAME, e.g. "pr-42"): sets INSTANCE_SUFFIX, BASE_PATH
+# (forward slashes — Python handles these fine on Windows and avoids .env escaping
+# issues) and BASE_PATH_WIN. Empty INSTANCE_NAME is the standard install.
+# shellcheck source=scripts/bash/instance_config.sh
+source "$(dirname "${BASH_SOURCE[0]}")/instance_config.sh"
+
+# Optional per-instance overrides; the defaults are the standard install's values.
+MWL_PORT="${MWL_PORT:-104}"
+PACS_PORT="${PACS_PORT:-11112}"
 PYTHON_VERSION=$(awk '/^python / {print $2}' .tool-versions)
 
-echo "--- Ring: ${RING} | Environment: ${ENVIRONMENT} | Release: ${RELEASE_TAG} ---"
+echo "--- Ring: ${RING} | Environment: ${ENVIRONMENT} | Release: ${RELEASE_TAG} | Instance: ${INSTANCE_NAME:-default} ---"
 
 # ── Per-environment config ─────────────────────────────────────────────────────
 source "infrastructure/environments/${ENVIRONMENT}/variables.sh"
@@ -103,20 +110,28 @@ while IFS= read -r MACHINE_JSON; do
     ALLOWED_CALLING_AETS=$(echo "$MACHINE_JSON" | jq -r '.allowedCallingAets // empty')
     echo "Preparing deploy for $MACHINE ($LOCATION)..."
 
+    # Named instances get their own hybrid connection (Terraform only manages the
+    # standard hc-<machine> one), so a PR's relay listener never competes with the
+    # standard instance for relay traffic. The machine identity needs the Listener role.
+    if [[ -n "$INSTANCE_SUFFIX" ]]; then
+        scripts/bash/provision_instance_relay.sh "$ENVIRONMENT" "$ARC_RG" "$MACHINE" "$INSTANCE_SUFFIX"
+    fi
+
     # Build .env, then base64-encode to pass newlines as a run command parameter.
     # NOTE: Arc Run Command drops protectedParameters for inline source.script,
     # so EnvContentB64 travels as a regular parameter (base64-encoded, not plain text).
     ENV_CONTENT="AZURE_RELAY_NAMESPACE=${RELAY_NAMESPACE_HOSTNAME}
-AZURE_RELAY_HYBRID_CONNECTION=hc-${MACHINE}
+AZURE_RELAY_HYBRID_CONNECTION=hc-${MACHINE}${INSTANCE_SUFFIX}
 CLOUD_API_ENDPOINT=${CLOUD_API_ENDPOINT}
 CLOUD_API_RESOURCE=${CLOUD_API_RESOURCE}
 APPLICATIONINSIGHTS_CONNECTION_STRING=${APPLICATIONINSIGHTS_CONNECTION_STRING}
 ENVIRONMENT=${ENVIRONMENT}
-MWL_AET=RUBIE_MWL_${API_ENVIRONMENT}
-MWL_PORT=104
+INSTANCE_SUFFIX=${INSTANCE_SUFFIX}
+MWL_AET=${MWL_AET:-RUBIE_MWL_${API_ENVIRONMENT}}
+MWL_PORT=${MWL_PORT}
 MWL_DB_PATH=${BASE_PATH}/data/worklist.db
-PACS_AET=RUBIE_PACS_${API_ENVIRONMENT}
-PACS_PORT=11112
+PACS_AET=${PACS_AET:-RUBIE_PACS_${API_ENVIRONMENT}}
+PACS_PORT=${PACS_PORT}
 PACS_STORAGE_PATH=${BASE_PATH}/data/storage
 PACS_DB_PATH=${BASE_PATH}/data/pacs.db
 LOG_LEVEL=INFO
@@ -144,7 +159,7 @@ MWL_ALLOWED_CALLING_AETS=${ALLOWED_CALLING_AETS},SMOKE_TEST_AET"
     # Stable per release+machine: re-deploying the same release re-uses the name and
     # Azure returns the previous execution's result — see the onboarding runbook.
     CLEAN_TAG=$(echo "${RELEASE_TAG}" | tr '.' '-' | tr '/' '-')
-    RUN_CMD_NAME="deploy-mbsgw-${CLEAN_TAG}-${MACHINE}"
+    RUN_CMD_NAME="deploy-mbsgw-${CLEAN_TAG}${INSTANCE_SUFFIX}-${MACHINE}"
 
     CMD_URL="https://management.azure.com/subscriptions/${SUB_ID}/resourceGroups/${ARC_RG}/providers/Microsoft.HybridCompute/machines/${MACHINE}/runCommands/${RUN_CMD_NAME}?api-version=2024-07-10"
 
@@ -156,17 +171,22 @@ MWL_ALLOWED_CALLING_AETS=${ALLOWED_CALLING_AETS},SMOKE_TEST_AET"
         --arg envb64 "$ENV_CONTENT_B64" \
         --arg token "$GITHUB_TOKEN" \
         --arg env "$ENVIRONMENT" \
+        --arg suffix "$INSTANCE_SUFFIX" \
+        --arg basepath "$BASE_PATH_WIN" \
         '{
       location: $loc,
       properties: {
         source: { script: $script },
-        parameters: [
+        parameters: ([
           { name: "ReleaseTag",    value: $tag   },
           { name: "PythonVersion", value: $pyver },
           { name: "EnvContentB64", value: $envb64 },
           { name: "GitHubToken",   value: $token },
           { name: "Environment",   value: $env }
-        ],
+        ] + (if $suffix == "" then [] else [
+          { name: "InstanceSuffix",  value: $suffix   },
+          { name: "BaseInstallPath", value: $basepath }
+        ] end)),
         runAsSystem:      true,
         timeoutInSeconds: 1800
       }

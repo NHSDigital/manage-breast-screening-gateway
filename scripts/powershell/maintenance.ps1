@@ -1,7 +1,10 @@
 param(
     [string]$BaseInstallPath = "C:\Program Files\NHS\ManageBreastScreeningGateway",
     [Parameter(Mandatory)]
-    [string]$Action
+    [string]$Action,
+    # Must match the InstanceSuffix the instance was deployed with.
+    [ValidatePattern('^(-[A-Za-z0-9]+)*$')]
+    [string]$InstanceSuffix = ""
 )
 
 # -- Set common vars -------------------------------------------------------
@@ -15,10 +18,11 @@ if (-not (Test-Path $logsDir)) {
 
 
 
-$services = Get-Service |
-    Where-Object { $_.Name -like "Gateway-*" } |
+$services = @("Gateway-Relay", "Gateway-PACS", "Gateway-MWL", "Gateway-Upload", "Gateway-Emulator") |
+    ForEach-Object { "$_$InstanceSuffix" } |
+    Where-Object { Get-Service -Name $_ -ErrorAction SilentlyContinue } |
     ForEach-Object {
-        @{ Name = $_.Name }
+        @{ Name = $_ }
     }
 
 function Write-Log {

@@ -1,0 +1,44 @@
+trigger: none
+pr: none
+
+parameters:
+  - name: pool
+    displayName: ADO management pool
+    type: string
+
+  - name: prNumber
+    displayName: Review app instance name to delete, e.g. pr-361
+    type: string
+
+stages:
+  - stage: delete-review-app
+    displayName: Delete ${{ parameters.prNumber }} review app
+    pool:
+      name: ${{ parameters.pool }}
+    lockBehavior: sequential
+    isSkippable: false
+
+    jobs:
+      - deployment: DeleteReviewApp
+        displayName: Delete review app
+        environment: review
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+
+                - task: AzureCLI@2
+                  displayName: Remove gateway instance ${{ parameters.prNumber }}
+                  inputs:
+                    azureSubscription: mbsgw-review
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    addSpnToEnvironment: true
+                    inlineScript: |
+                      export ARM_TENANT_ID="$tenantId"
+                      export ARM_CLIENT_ID="$servicePrincipalId"
+                      export ARM_OIDC_TOKEN="$idToken"
+                      export ARM_USE_OIDC=true
+                      export ARM_USE_AZUREAD=true
+                      make ci review teardown-instance INSTANCE_NAME="${{ parameters.prNumber }}"

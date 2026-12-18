@@ -107,6 +107,16 @@ SERVICE_NAME: Gateway-Upload
         assert result["ok"] is True
         assert set(result["services"]) == {"Gateway-MWL", "Gateway-PACS", "Gateway-Upload"}
 
+    def test_service_names_carry_instance_suffix(self, monkeypatch):
+        """Health: an instance suffix is appended to every sibling service name."""
+        monkeypatch.setattr(health.platform, "system", lambda: "Windows")
+        monkeypatch.setattr(health.subprocess, "run", lambda *a, **k: self._fake_run(self.SC_RUNNING))
+        monkeypatch.setenv("INSTANCE_SUFFIX", "-pr-42")
+
+        result = _services_check()
+
+        assert set(result["services"]) == {"Gateway-MWL-pr-42", "Gateway-PACS-pr-42", "Gateway-Upload-pr-42"}
+
 
 class TestFirewallCheck:
     def _fake_run(self, stdout, returncode=0):
@@ -138,6 +148,22 @@ class TestFirewallCheck:
         monkeypatch.setattr(health.platform, "system", lambda: "Linux")
 
         assert _firewall_check() is None
+
+    def test_rule_names_carry_instance_suffix(self, monkeypatch):
+        """Health: an instance suffix is appended to the firewall rule names queried."""
+        captured = {}
+
+        def fake_run(args, **kwargs):
+            captured["command"] = args[-1]
+            return self._fake_run("2\n")
+
+        monkeypatch.setattr(health.platform, "system", lambda: "Windows")
+        monkeypatch.setattr(health.subprocess, "run", fake_run)
+        monkeypatch.setenv("INSTANCE_SUFFIX", "-pr-42")
+
+        _firewall_check()
+
+        assert "'Rubie Gateway MWL-pr-42','Rubie Gateway PACS-pr-42'" in captured["command"]
 
 
 class TestReleaseVersion:

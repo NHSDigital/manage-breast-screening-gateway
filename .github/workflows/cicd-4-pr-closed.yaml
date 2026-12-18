@@ -1,0 +1,22 @@
+name: "CI/CD: Pull Request closed"
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  teardown:
+    name: Delete pr review instance
+    if: contains(github.event.pull_request.labels.*.name, 'deploy')
+    permissions:
+      id-token: write
+    uses: ./.github/workflows/stage-4-delete-review-app.yaml
+    with:
+      commit_sha: ${{ github.event.pull_request.head.sha }}
+      branch_name: ${{ github.event.pull_request.head.ref }}
+      pr_number: pr-${{ github.event.pull_request.number }}
+    secrets: inherit

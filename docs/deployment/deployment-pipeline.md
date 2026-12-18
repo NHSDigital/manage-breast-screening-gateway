@@ -124,7 +124,7 @@ The ADO pool (`ADO_MANAGEMENT_POOL`) comes from `infrastructure/environments/<en
 
 ## 6. ADO Pipeline Structure
 
-Two ADO pipeline YAML files exist; each is registered once per environment in ADO:
+Two ADO pipeline YAML files exist; each is registered once per environment in ADO (a third, `delete-review-app.yml`, is registered for `review` only):
 
 | File                                         | Deploys                  | ADO pipeline names                    |
 | -------------------------------------------- | ------------------------ | ------------------------------------- |
@@ -212,6 +212,12 @@ For each ring:
 > **Why `az rest` not `az connectedmachine run-command create`?** The CLI extension does not reliably support `protectedParameters` for connected machines. Using `az rest PUT` against the ARM API directly gives full control over the request body and consistent behaviour across CLI versions.
 
 > **Why embed `deploy.ps1` in `source.script` rather than passing it as a parameter?** PowerShell parameters travel on the Windows command line (32,767-char limit). The ~40 KB base64-encoded script would exceed this limit, causing silent 1-second failures. Embedding in `source.script` (ARM limit ~4 MB) avoids this entirely. The local file is read at deploy time via `jq --rawfile` in [`deploy_arc_ring.sh`](https://github.com/NHSDigital/manage-breast-screening-gateway/blob/main/scripts/bash/deploy_arc_ring.sh).
+
+#### Named instances
+
+Setting `INSTANCE_NAME` (e.g. `make ci review deploy-app RELEASE_TAG=pr-42 INSTANCE_NAME=pr-42`, or the `prNumber` ADO pipeline parameter, whose value is the instance name, e.g. `pr-42`) deploys an independent instance alongside other installations. [`instance_config.sh`](https://github.com/NHSDigital/manage-breast-screening-gateway/blob/main/scripts/bash/instance_config.sh) derives `INSTANCE_SUFFIX` (`-pr-42`), the install folder (`...\ManageBreastScreeningGateway\pr-42`), and for `pr-<number>` instances a unique port pair (`20000 + 2n` MWL, `20001 + 2n` PACS) and AE titles (`MWL_PR<n>`, `PACS_PR<n>`). The suffix is appended to the Windows service, firewall rule, scheduled task and relay hybrid connection (`hc-<machine>-pr-42`) names, and is written to `.env` as `INSTANCE_SUFFIX` so the health check finds them. `MWL_PORT`, `PACS_PORT`, `MWL_AET` and `PACS_AET` can be overridden as environment variables. With `INSTANCE_NAME` empty, behaviour is unchanged.
+
+[`provision_instance_relay.sh`](https://github.com/NHSDigital/manage-breast-screening-gateway/blob/main/scripts/bash/provision_instance_relay.sh) creates the instance's hybrid connection and grants the machine identity the Azure Relay Listener role on it. Closing a PR labelled `deploy` runs `cicd-4-pr-closed.yaml`, which triggers the separate `Delete Review App - <env>` ADO pipeline ([`delete-review-app.yml`](https://github.com/NHSDigital/manage-breast-screening-gateway/blob/main/.azuredevops/pipelines/delete-review-app.yml), registered for the `review` environment); [`teardown_instance.sh`](https://github.com/NHSDigital/manage-breast-screening-gateway/blob/main/scripts/bash/teardown_instance.sh) then removes the instance's services, firewall rules, scheduled tasks and folder from the VM ([`remove_instance.ps1`](https://github.com/NHSDigital/manage-breast-screening-gateway/blob/main/scripts/powershell/remove_instance.ps1)) and deletes the hybrid connection.
 
 ---
 

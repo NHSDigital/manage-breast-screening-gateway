@@ -97,7 +97,12 @@ class UploadProcessor:
                 self._mark_failed(sop_instance_uid, error, attempt_count + 1)
                 return False
 
-            source_attributes = self.mwl_storage.get_source_attributes(accession_number) if accession_number else None
+            action_id = instance.get("source_message_id")
+            base_url = instance.get("source_system_url")
+            source_attributes = (action_id, base_url) if action_id else None
+
+            if not source_attributes and accession_number:
+                source_attributes = self.mwl_storage.get_source_attributes(accession_number)
 
             if self.uploader.upload_dicom(sop_instance_uid, open(dicom_path, "rb"), source_attributes):
                 self.pacs_storage.mark_upload_complete(sop_instance_uid)

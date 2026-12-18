@@ -43,7 +43,8 @@ class CStore:
                 logger.error("Missing AccessionNumber")
                 return MISSING_ATTRIBUTE
 
-            source_message_id = self.mwl_storage.get_source_message_id(accession_number)
+            source_attributes = self.mwl_storage.get_source_attributes(accession_number) or (None, None)
+            source_message_id, source_system_url = source_attributes
 
             if not source_message_id:
                 logger.error(f"No worklist item found for accession number {accession_number!r}")
@@ -87,6 +88,8 @@ class CStore:
                     "accession_number": accession_number,
                     "patient_id": patient_id,
                     "patient_name": patient_name,
+                    "source_message_id": source_message_id,
+                    "source_system_url": source_system_url,
                 },
                 event.assoc.requestor.ae_title,
             )

@@ -167,10 +167,12 @@ class PACSStorage(Storage):
                 INSERT INTO stored_instances (
                     sop_instance_uid, storage_path, file_size, storage_hash,
                     patient_id, patient_name, accession_number, source_aet,
+                    source_message_id, source_system_url,
                     status
                 ) VALUES (
                     ?, ?, ?, ?,
                     ?, ?, ?, ?,
+                    ?, ?,
                     'STORED'
                 )
             """,
@@ -183,6 +185,8 @@ class PACSStorage(Storage):
                     metadata.get("patient_name"),
                     metadata.get("accession_number"),
                     source_aet,
+                    metadata.get("source_message_id"),
+                    metadata.get("source_system_url"),
                 ),
             )
             conn.commit()
@@ -257,7 +261,8 @@ class PACSStorage(Storage):
             cursor = conn.execute(
                 """
                 SELECT sop_instance_uid, storage_path, accession_number,
-                       file_size, upload_attempt_count
+                       file_size, upload_attempt_count,
+                       source_message_id, source_system_url
                 FROM stored_instances
                 WHERE upload_status = 'PENDING'
                   AND status = 'STORED'

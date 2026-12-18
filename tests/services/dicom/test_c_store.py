@@ -41,11 +41,12 @@ class TestCStore:
     def mock_mwl(self, mock_mwl):
         mwl_storage = mock_mwl.return_value
         mwl_storage.get_source_message_id.return_value = "action-uuid-123"
+        mwl_storage.get_source_attributes.return_value = ("action-uuid-123", "https://example.com")
         return mwl_storage
 
     def test_no_worklist_item_fails(self, mock_storage, mock_mwl, mock_event):
         """No worklist item fails."""
-        mock_mwl.get_source_message_id.return_value = None
+        mock_mwl.get_source_attributes.return_value = (None, None)
         subject = CStore(mock_storage, mock_mwl)
 
         assert subject.call(mock_event) == REFUSED_NOT_AUTHORISED
@@ -94,6 +95,8 @@ class TestCStore:
             "accession_number": "ABC123",
             "patient_id": "9990001112",
             "patient_name": "JANE^SMITH",
+            "source_message_id": "action-uuid-123",
+            "source_system_url": "https://example.com",
         }
         assert call_args[0][3] == "ae-title"  # AE Title
 
@@ -179,7 +182,7 @@ class TestCStore:
         mock_validator = Mock(spec=DicomValidator)
         mock_validator.validate_dataset.side_effect = DicomValidationError("Missing required tag")
 
-        mock_mwl.get_source_message_id.return_value = None
+        mock_mwl.get_source_attributes.return_value = (None, None)
 
         mock_notifier = Mock(spec=ValidationFailureNotifier)
 

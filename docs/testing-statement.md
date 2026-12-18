@@ -25,6 +25,9 @@ The strategy is recorded in [ADR-002: Testing strategy](./adr/ADR-002_Testing_st
 | **Unit** | Individual functions and classes in isolation | Mocked |
 | **Integration** | Components working together, including the gateway server running in a background thread | Real SQLite database, real filesystem |
 | **End-to-end (in-process)** | A full relay-command → MWL → C-STORE → upload flow | Real SQLite + filesystem; external network boundaries emulated |
+| **Contract** | Pact contracts for relay payloads and the Rubie DICOM upload API | Local Pact mock provider; optional live provider verification |
+
+Contract tests are run separately with `make test-contract`; they are excluded from `make test-unit` and `make test-integration` (and from the CI test job).
 
 Because it is impractical to stand up the entire Rubie + PACS + modality ecosystem for automated testing, the suite uses **emulation** at the system boundaries: crafted DICOM datasets and a modality emulator stand in for real imaging hardware, and the Azure Relay transport is mocked so command-processing logic can be tested deterministically.
 
@@ -60,7 +63,7 @@ Every pull request and every merge to `main` runs the following in GitHub Action
 
 - **Per-run evidence:** the GitHub Actions run for each PR and each `main` build records the full test output, pass/fail status, and coverage upload. These are retained against the commit and pull request.
 - **Coverage trend:** reported to Codecov, giving per-file coverage and change-over-time.
-- **Local reproduction:** the full suite is `make test`; subsets are `make test-unit` and `make test-integration`. Coverage HTML is written to `htmlcov/`.
+- **Local reproduction:** the full unit/integration suite is `make test`; subsets are `make test-unit`, `make test-integration`, and `make test-contract`. Coverage HTML is written to `htmlcov/`.
 - **Published report:** a human-readable test report is published to GitHub Pages on every `main` build and is available at <https://nhsdigital.github.io/manage-breast-screening-gateway/>. This gives assurance reviewers a stable link to the latest results without navigating CI logs, and is refreshed automatically per build.
 
 ## 6. What is NOT covered by automated testing

@@ -81,7 +81,7 @@ def pact_file():
 
 def _rubie_project_dir() -> Path | None:
     configured = os.getenv("RUBIE_PROJECT_DIR")
-    candidates = [Path(configured)] if configured else [ROOT_DIR.parent / "dtos-manage-breast-screening"]
+    candidates = [Path(configured).resolve()] if configured else [ROOT_DIR.parent / "dtos-manage-breast-screening"]
     return next((path for path in candidates if (path / "manage.py").is_file()), None)
 
 

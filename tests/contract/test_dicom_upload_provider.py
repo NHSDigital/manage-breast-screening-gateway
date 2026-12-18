@@ -54,7 +54,7 @@ def provider_config():
         pytest.skip(f"Rubie API is not available at {url}: {exc}")
 
     if response.status_code != 200:
-        pytest.skip(f"Rubie API at {url} returned {response.status_code} for /status")
+        pytest.fail(f"Rubie API at {url} returned {response.status_code} for /status")
 
     return url, token
 

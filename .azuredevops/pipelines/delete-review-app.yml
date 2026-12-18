@@ -2,25 +2,21 @@ trigger: none
 pr: none
 
 parameters:
-  - name: pool
-    displayName: ADO management pool
-    type: string
-
   - name: prNumber
     displayName: Review app instance name to delete, e.g. pr-361
     type: string
 
 stages:
-  - stage: delete-review-app
+  - stage: delete
     displayName: Delete ${{ parameters.prNumber }} review app
     pool:
-      name: ${{ parameters.pool }}
+      name: private-pool-dev-uks
     lockBehavior: sequential
     isSkippable: false
 
     jobs:
       - deployment: DeleteReviewApp
-        displayName: Delete review app
+        displayName: Delete ${{ parameters.prNumber }} review app
         environment: review
         strategy:
           runOnce:

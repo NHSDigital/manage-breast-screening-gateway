@@ -64,6 +64,11 @@ jobs:
           source "infrastructure/environments/${ENVIRONMENT}/variables.sh"
           SOURCE_BRANCH="${BRANCH_NAME:-main}"
           echo "PR_NUMBER=${PR_NUMBER}"
+          if [[ -n "${PR_NUMBER}" ]]; then
+            pr_argument="prNumber=${PR_NUMBER}"
+          else
+            pr_argument=""
+          fi
 
           echo "Starting Azure DevOps pipeline \"Deploy Gateway App - ${ENVIRONMENT}\"..."
           RUN_ID=$(az pipelines run \
@@ -72,7 +77,7 @@ jobs:
             --name "Deploy Gateway App - ${ENVIRONMENT}" \
             --org https://dev.azure.com/nhse-dtos \
             --project "${ADO_PROJECT}" \
-            --parameters releaseTag="${RELEASE_TAG}" environment="${ENVIRONMENT}" pool="${ADO_MANAGEMENT_POOL}" githubToken="${GITHUB_TOKEN}" prNumber="${PR_NUMBER}" \
+            --parameters releaseTag="${RELEASE_TAG}" environment="${ENVIRONMENT}" pool="${ADO_MANAGEMENT_POOL}" githubToken="${GITHUB_TOKEN}" ${pr_argument} \
             --output tsv --query id)
 
           echo "See pipeline run in Azure DevOps: https://dev.azure.com/nhse-dtos/${ADO_PROJECT}/_build/results?buildId=${RUN_ID}&view=results"

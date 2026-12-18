@@ -39,6 +39,23 @@ foreach ($name in "Gateway-Relay", "Gateway-PACS", "Gateway-MWL", "Gateway-Uploa
     if ($nssmExe) { & $nssmExe remove $svcName confirm 2>&1 | Out-Null } else { & sc.exe delete $svcName | Out-Null }
 }
 
+# Stopping a service can leave its python processes holding .pyd/.dll files in the venv
+# open, which blocks deletion. Stop anything still running from the instance folder.
+function Stop-InstanceProcesses {
+    $prefix = "$BaseInstallPath\"
+    $self = $PID
+    foreach ($proc in Get-CimInstance Win32_Process) {
+        if ($proc.ProcessId -eq $self) { continue }
+        $match = ($proc.ExecutablePath -and $proc.ExecutablePath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) -or
+                 ($proc.CommandLine -and $proc.CommandLine.IndexOf($BaseInstallPath, [StringComparison]::OrdinalIgnoreCase) -ge 0)
+        if ($match) {
+            Write-Output "Stopping process $($proc.Name) (PID $($proc.ProcessId))"
+            Stop-Process -Id $proc.ProcessId -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
+Stop-InstanceProcesses
 foreach ($rule in "Rubie Gateway MWL", "Rubie Gateway PACS") {
     Get-NetFirewallRule -DisplayName "$rule$InstanceSuffix" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
 }
@@ -52,7 +69,18 @@ if (Test-Path $BaseInstallPath) {
     # The `current` junction must be removed first so Remove-Item doesn't follow it
     $junction = Join-Path $BaseInstallPath "current"
     if (Test-Path $junction) { (Get-Item $junction).Delete() }
-    Remove-Item -Path $BaseInstallPath -Recurse -Force -Confirm:$false
+    # Handles can take a moment to release after the processes exit, so retry.
+    for ($attempt = 1; $attempt -le 5; $attempt++) {
+        try {
+            Remove-Item -Path $BaseInstallPath -Recurse -Force -Confirm:$false
+            break
+        } catch {
+            if ($attempt -eq 5) { throw }
+            Write-Output "Delete failed (attempt $attempt): $($_.Exception.Message) - retrying in 5s"
+            Start-Sleep -Seconds 5
+            Stop-InstanceProcesses
+        }
+    }
 }
 
 Write-Output "Instance $InstanceSuffix removed"

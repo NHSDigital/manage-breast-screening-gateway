@@ -51,10 +51,10 @@ jobs:
           RUN_ID=$(az pipelines run \
             --branch "${SOURCE_BRANCH}" \
             --commit-id "${COMMIT_SHA}" \
-            --name "Delete Review App - ${ENVIRONMENT}" \
+            --name "Delete Gateway Review App" \
             --org https://dev.azure.com/nhse-dtos \
             --project "${ADO_PROJECT}" \
-            --parameters environment="${ENVIRONMENT}" pool="${ADO_MANAGEMENT_POOL}" prNumber="${PR_NUMBER}" \
+            --parameters prNumber="${PR_NUMBER}" \
             --output tsv --query id)
 
           echo "See pipeline run in Azure DevOps: https://dev.azure.com/nhse-dtos/${ADO_PROJECT}/_build/results?buildId=${RUN_ID}&view=results"

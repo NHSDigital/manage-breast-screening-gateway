@@ -437,7 +437,9 @@ try {
     & $uvExe venv --python $pythonExe
     if ($LASTEXITCODE -ne 0) { throw "uv venv failed (exit $LASTEXITCODE)" }
 
-    & $uvExe sync --frozen
+    # Copy rather than hard-link from the uv cache: a hard-linked .pyd that is mapped by a
+    # running instance's Python process can't be deleted from any other instance's venv.
+    & $uvExe sync --frozen --link-mode copy
     if ($LASTEXITCODE -ne 0) { throw "uv sync failed (exit $LASTEXITCODE)" }
 
     # Pre-compile bytecache to avoid slow first-run compilation under NSSM

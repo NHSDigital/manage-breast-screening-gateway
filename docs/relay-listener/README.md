@@ -78,6 +78,13 @@ AZURE_RELAY_SHARED_ACCESS_KEY=your_actual_key_here
 docker compose up --build
 ```
 
+## Message schema
+
+The JSON payloads accepted by the relay listener are described by
+[`relay-payload.schema.json`](relay-payload.schema.json). The schema covers
+the action envelope (`action_id`, `action_type`, optional `schema_version`) and
+the action-specific `parameters` expected by the gateway.
+
 ## Message Flows
 
 ### Worklist Creation (Django → Gateway)

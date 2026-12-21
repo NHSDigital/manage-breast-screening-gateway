@@ -114,14 +114,13 @@
                 },
                 "sex": {
                     "type": "string",
-                    "pattern": "^[A-Z]$",
-                    "description": "Patient sex in DICOM format (for example F, M, O)."
+                    "pattern": "^[A-Z]?$",
+                    "description": "Patient sex in DICOM format (for example F, M, O), or empty when unknown."
                 }
             },
             "required": [
                 "name",
-                "birth_date",
-                "sex"
+                "birth_date"
             ],
             "anyOf": [
                 {

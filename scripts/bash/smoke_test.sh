@@ -51,7 +51,11 @@ MACHINE_NAMES=()
 PIDS=()
 MACHINE_INDEX=0
 
-run_smoke_test() {
+STALL_POLLS=36 # 3 minutes at 5s; the agent normally takes 1-2 minutes to start the script, so only retry well past that
+MAX_ATTEMPTS=3
+
+# Returns 0 on pass, 1 on failure/timeout, 2 if the agent never started the script (safe to retry).
+attempt_smoke_test() {
   local machine="$1"
   local run_name="$2"
   local result=0
@@ -60,14 +64,21 @@ run_smoke_test() {
 
   echo "--- Smoke test: ${machine} (run command: ${run_name}) ---"
 
-  ( az connectedmachine run-command create \
+  # --no-wait returns once Azure has accepted the request, so the resource exists
+  # before polling starts; the poll loop below waits for the script to finish.
+  if ! az connectedmachine run-command create \
     --name "${run_name}" \
     --machine-name "${machine}" \
     --resource-group "${RESOURCE_GROUP}" \
     --location "${LOCATION}" \
     --script "${SCRIPT_CONTENT}" \
     ${SCRIPT_PARAMETERS[@]+"${SCRIPT_PARAMETERS[@]}"} \
-    --output none ) &
+    --no-wait \
+    --output none; then
+    echo "✗ ${machine}: failed to create run command ${run_name}"
+    rm -f "${SHOW_ERR}"
+    return 1
+  fi
 
     echo "--- Waiting for smoke test to complete on ${machine} ---"
 
@@ -111,6 +122,10 @@ run_smoke_test() {
       if [[ $i -eq 120 ]]; then
         echo "✗ ${machine}: timed out after 10 minutes (last state: ${EXEC_STATE})"
         result=1
+      elif [[ $i -ge $STALL_POLLS && ( "$EXEC_STATE" == "Unknown" || "$EXEC_STATE" == "Pending" || -z "$EXEC_STATE" ) ]]; then
+        echo "! ${machine}: run command not started after $((i * 5))s (state: ${EXEC_STATE:-empty})"
+        result=2
+        break
       else
         echo "  ${machine}: [${i}/120] ${EXEC_STATE} — waiting 5s..."
         sleep 5
@@ -126,6 +141,22 @@ run_smoke_test() {
 
   rm -f "${SHOW_ERR}"
   return "$result"
+}
+
+run_smoke_test() {
+  local machine="$1"
+  local base_name="$2"
+  local rc=1
+
+  for attempt in $(seq 1 "${MAX_ATTEMPTS}"); do
+    rc=0
+    attempt_smoke_test "${machine}" "${base_name}-a${attempt}" || rc=$?
+    [[ "$rc" -ne 2 ]] && return "$rc"
+    echo "Retrying smoke test on ${machine} (attempt $((attempt + 1))/${MAX_ATTEMPTS})..."
+  done
+
+  echo "✗ ${machine}: Arc agent did not start the run command after ${MAX_ATTEMPTS} attempts"
+  return 1
 }
 
 while IFS= read -r MACHINE; do

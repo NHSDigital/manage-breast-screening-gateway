@@ -114,7 +114,7 @@
                 },
                 "sex": {
                     "type": "string",
-                    "pattern": "^[A-Z]?$",
+                    "enum": ["F", "M", "O", ""],
                     "description": "Patient sex in DICOM format (for example F, M, O), or empty when unknown."
                 }
             },

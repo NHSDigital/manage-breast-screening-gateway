@@ -60,7 +60,7 @@
             "anyOf": [
                 {
                     "format": "uri",
-                    "pattern": "^https://([A-Za-z0-9-]+\\.)*run-breast-screening\\.nhs\\.uk(/.*)?$"
+                    "pattern": "^https://([A-Za-z0-9-]+\\.)*run-breast-screening\\.nhs\\.uk(:\\d+)?(/.*)?$"
                 },
                 {
                     "format": "uri",
@@ -173,8 +173,7 @@
                 }
             },
             "required": [
-                "modality",
-                "study_description"
+                "modality"
             ],
             "additionalProperties": true
         },

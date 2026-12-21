@@ -32,6 +32,7 @@ dev = [
   "python-semantic-release>=10.5.3",
   "pact-python>=3.0.0",
   "jsonschema>=4.23,<5",
+  "jsonschema[format]>=4.23,<5",
 ]
 
 [tool.uv]

@@ -55,6 +55,8 @@ run_smoke_test() {
   local machine="$1"
   local run_name="$2"
   local result=0
+  local SHOW_ERR
+  SHOW_ERR=$(mktemp)
 
   echo "--- Smoke test: ${machine} (run command: ${run_name}) ---"
 
@@ -69,14 +71,19 @@ run_smoke_test() {
 
     echo "--- Waiting for smoke test to complete on ${machine} ---"
 
-    # Poll until the run command completes (max 10 minutes, 10s interval)
-    for i in $(seq 1 60); do
+    # Poll until the run command completes (max 10 minutes, 5s interval)
+    for i in $(seq 1 120); do
       EXEC_STATE=$(az connectedmachine run-command show \
         --name "${run_name}" \
         --machine-name "${machine}" \
         --resource-group "${RESOURCE_GROUP}" \
         --query "instanceView.executionState" \
-        --output tsv 2>/dev/null || echo "Unknown")
+        --output tsv 2>"${SHOW_ERR}" || echo "Unknown")
+
+      # Surface why the poll is failing instead of silently reporting "Unknown".
+      if [[ "$EXEC_STATE" == "Unknown" && -s "${SHOW_ERR}" ]] && (( i % 6 == 1 )); then
+        echo "  ${machine}: run-command show failed: $(grep -v 'in preview' "${SHOW_ERR}" | head -3)"
+      fi
 
       if [[ "$EXEC_STATE" == "Succeeded" ]]; then
         echo "✓ ${machine}: smoke test passed"
@@ -101,12 +108,12 @@ run_smoke_test() {
         break
       fi
 
-      if [[ $i -eq 60 ]]; then
+      if [[ $i -eq 120 ]]; then
         echo "✗ ${machine}: timed out after 10 minutes (last state: ${EXEC_STATE})"
         result=1
       else
-        echo "  ${machine}: [${i}/60] ${EXEC_STATE} — waiting 10s..."
-        sleep 10
+        echo "  ${machine}: [${i}/120] ${EXEC_STATE} — waiting 5s..."
+        sleep 5
       fi
     done
 
@@ -117,6 +124,7 @@ run_smoke_test() {
     --resource-group "${RESOURCE_GROUP}" \
     --yes --output none 2>/dev/null || true
 
+  rm -f "${SHOW_ERR}"
   return "$result"
 }
 

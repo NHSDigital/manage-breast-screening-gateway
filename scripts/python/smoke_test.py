@@ -182,18 +182,20 @@ def get_image_stored_in_pacs(pacs_storage):
 
 
 def get_status_of_stored_image(pacs_storage):
-    max_wait_time = 30
+    # The upload service polls on an interval and backs off after failures, and the
+    # first cycle after a deployment restart can be slow, so allow generous headroom.
+    max_wait_time = int(os.getenv("SMOKE_TEST_UPLOAD_WAIT_SECONDS", "90"))
+    deadline = time.monotonic() + max_wait_time
     stored_image = pacs_storage.get_instance_by_accession(TEST_ACCESSION_NUMBER)
 
-    for _ in range(max_wait_time):
-        if stored_image["upload_status"] == "COMPLETE":
+    while stored_image["upload_status"] != "COMPLETE":
+        if time.monotonic() >= deadline:
             break
-        time.sleep(1)
+        time.sleep(0.5)
         stored_image = pacs_storage.get_instance_by_accession(TEST_ACCESSION_NUMBER)
-    else:
-        pytest.fail(f"Stored image upload_status did not become COMPLETE within {max_wait_time} seconds")
 
-    assert stored_image["upload_status"] == "COMPLETE", "Stored image upload_status is not COMPLETE"
+    if stored_image["upload_status"] != "COMPLETE":
+        pytest.fail(f"Stored image upload_status did not become COMPLETE within {max_wait_time} seconds")
 
 
 @pytest.fixture

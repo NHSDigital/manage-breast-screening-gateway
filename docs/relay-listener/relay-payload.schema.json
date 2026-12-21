@@ -360,8 +360,8 @@
                                 "status": {
                                     "type": "string",
                                     "minLength": 1,
-                                    "pattern": "^(IN PROGRESS|COMPLETED|DISCONTINUED)$(?![\\s\\S])",
-                                    "description": "New worklist item status: exactly IN PROGRESS, COMPLETED or DISCONTINUED (case-sensitive)."
+                                    "pattern": "^(?:[Ii][Nn] [Pp][Rr][Oo][Gg][Rr][Ee][Ss][Ss]|[Cc][Oo][Mm][Pp][Ll][Ee][Tt][Ee][Dd]|[Dd][Ii][Ss][Cc][Oo][Nn][Tt][Ii][Nn][Uu][Ee][Dd])$(?![\\s\\S])",
+                                    "description": "New worklist item status: IN PROGRESS, COMPLETED, or DISCONTINUED (case-insensitive)."
                                 }
                             },
                             "required": [

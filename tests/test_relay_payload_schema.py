@@ -112,10 +112,26 @@ class TestRelayPayloadSchema:
 
     @pytest.mark.parametrize(
         "status",
-        ["", "SCHEDULED", "in progress", "Completed", "IN PROGRESS ", "IN PROGRES", "COMPLETED\n"],
+        [
+            "IN PROGRESS",
+            "COMPLETED",
+            "DISCONTINUED",
+            "in progress",
+            "Completed",
+            "discontinued",
+            "In Progress",
+        ],
+    )
+    def test_valid_update_statuses_are_accepted(self, validator, status):
+        """The supported statuses validate in any case, matching the gateway's .upper() normalisation."""
+        assert validator.is_valid(update_status_action(status))
+
+    @pytest.mark.parametrize(
+        "status",
+        ["", "SCHEDULED", "IN PROGRESS ", "IN PROGRES", "COMPLETED\n"],
     )
     def test_invalid_update_statuses_are_rejected(self, validator, status):
-        """Only the exact canonical status strings validate, with no trailing characters."""
+        """Only complete status strings validate, with no trailing characters."""
         assert not validator.is_valid(update_status_action(status))
 
     def test_malformed_timestamp_is_rejected(self, validator):

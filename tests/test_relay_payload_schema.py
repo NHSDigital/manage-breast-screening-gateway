@@ -39,6 +39,19 @@ def worklist_item_action(**overrides):
     return payload
 
 
+def create_item_with(section, field, value):
+    """Build a create-item payload with one worklist_item field changed.
+
+    ``section`` may be "item" for a direct field of worklist_item itself.
+    """
+    payload = worklist_item_action()
+    target = payload["parameters"]["worklist_item"]
+    if section != "item":
+        target = target[section]
+    target[field] = value
+    return payload
+
+
 def update_status_action(status):
     """Build a worklist.update_status payload for a given status value."""
     return {
@@ -98,6 +111,66 @@ class TestRelayPayloadSchema:
         """The listener_payload test example validates against the schema."""
         errors = sorted(validator.iter_errors(listener_payload), key=lambda error: list(error.path))
         assert errors == []
+
+    @pytest.mark.parametrize(
+        ("section", "field", "value"),
+        [
+            ("participant", "birth_date", "20240230"),
+            ("participant", "birth_date", "00000000"),
+            ("participant", "birth_date", "\u0662\u0660\u0662\u0664\u0660\u0661\u0660\u0661"),
+            ("participant", "birth_date", "19900101\n"),
+            ("scheduled", "date", "20261345"),
+            ("scheduled", "time", "256199"),
+            ("scheduled", "time", "999999"),
+            ("procedure", "modality", "ZZZ"),
+            ("procedure", "modality", "MG\n"),
+        ],
+    )
+    def test_malformed_worklist_values_are_rejected(self, validator, section, field, value):
+        """Impossible dates, out-of-range times and unknown modalities do not validate."""
+        assert not validator.is_valid(create_item_with(section, field, value))
+
+    @pytest.mark.parametrize(
+        ("section", "field", "value"),
+        [
+            ("item", "accession_number", "   "),
+            ("participant", "name", "   "),
+            ("participant", "patient_id", "   "),
+        ],
+    )
+    def test_whitespace_only_identifiers_are_rejected(self, validator, section, field, value):
+        """Identifier fields must contain at least one non-whitespace character."""
+        assert not validator.is_valid(create_item_with(section, field, value))
+
+    def test_whitespace_only_action_id_is_rejected(self, validator):
+        """The action id must contain at least one non-whitespace character."""
+        assert not validator.is_valid(worklist_item_action(action_id="   "))
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "https://run-breast-screening.nhs.uk\n",
+            "https://run-breast-screening.nhs.uk:99999",
+            "https://run-breast-screening.nhs.uk:\u0668\u0660\u0668\u0660",
+            "https://-foo.run-breast-screening.nhs.uk",
+            "https://not-run-breast-screening.nhs.uk",
+        ],
+    )
+    def test_malformed_source_system_urls_are_rejected(self, validator, url):
+        """Source URLs must be well-formed Rubie URLs or localhost URLs."""
+        assert not validator.is_valid(worklist_item_action(source_system_url=url))
+
+    @pytest.mark.parametrize(
+        ("section", "field", "value"),
+        [
+            ("participant", "birth_date", "20240229"),
+            ("scheduled", "date", "20000229"),
+            ("scheduled", "time", "235959"),
+        ],
+    )
+    def test_valid_date_time_edge_values_are_accepted(self, validator, section, field, value):
+        """Leap days and end-of-day times still validate after tightening the patterns."""
+        assert validator.is_valid(create_item_with(section, field, value))
 
     def test_unknown_action_type_is_rejected(self, validator):
         """A payload with an unsupported action_type does not validate."""

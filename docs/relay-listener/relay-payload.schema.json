@@ -21,6 +21,21 @@
         }
     ],
     "$defs": {
+        "nonBlankString": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "String containing at least one non-whitespace character."
+        },
+        "dicomDate": {
+            "type": "string",
+            "pattern": "^(?:[0-9]{4}(?:(?:0[13578]|1[02])(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)(?:0[1-9]|[12][0-9]|30)|02(?:0[1-9]|1[0-9]|2[0-8]))|(?:[0-9]{2}(?:0[48]|[2468][048]|[13579][26])|(?:0[48]|[2468][048]|[13579][26])00)0229)(?![\\s\\S])",
+            "description": "Calendar date in DICOM DA format (YYYYMMDD), including leap-year rules."
+        },
+        "dicomTime": {
+            "type": "string",
+            "pattern": "^(?:[01][0-9]|2[0-3])[0-5][0-9][0-5][0-9](?![\\s\\S])",
+            "description": "Time in DICOM TM format (HHMMSS), with valid hour/minute/second ranges."
+        },
         "echoAction": {
             "type": "object",
             "description": "Diagnostic echo request. The gateway responds with the payload it received.",
@@ -45,8 +60,7 @@
             "additionalProperties": true
         },
         "actionId": {
-            "type": "string",
-            "minLength": 1,
+            "$ref": "#/$defs/nonBlankString",
             "description": "Identifier for the action/message."
         },
         "schemaVersion": {
@@ -60,11 +74,11 @@
             "anyOf": [
                 {
                     "format": "uri",
-                    "pattern": "^https://([A-Za-z0-9-]+\\.)*run-breast-screening\\.nhs\\.uk(:\\d+)?(/.*)?$"
+                    "pattern": "^https://(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\\.)*run-breast-screening\\.nhs\\.uk(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?(?:/[^\\r\\n]*)?(?![\\s\\S])"
                 },
                 {
                     "format": "uri",
-                    "pattern": "^https?://localhost(:\\d+)?(/.*)?$"
+                    "pattern": "^https?://localhost(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?(?:/[^\\r\\n]*)?(?![\\s\\S])"
                 }
             ]
         },
@@ -77,8 +91,7 @@
                     "description": "Appointment identifier in the source system, or \"null\" when no appointment is associated (for example a test action)."
                 },
                 "participant_id": {
-                    "type": "string",
-                    "minLength": 1,
+                    "$ref": "#/$defs/nonBlankString",
                     "description": "Participant identifier used by the source system."
                 }
             },
@@ -93,24 +106,19 @@
             "description": "Participant demographics used to populate the DICOM worklist item.",
             "properties": {
                 "nhs_number": {
-                    "type": "string",
-                    "minLength": 1,
+                    "$ref": "#/$defs/nonBlankString",
                     "description": "Legacy participant identifier field (retained for backward compatibility)."
                 },
                 "patient_id": {
-                    "type": "string",
-                    "minLength": 1,
+                    "$ref": "#/$defs/nonBlankString",
                     "description": "Participant identifier written to PatientID. Preferred over nhs_number."
                 },
                 "name": {
-                    "type": "string",
-                    "minLength": 1,
+                    "$ref": "#/$defs/nonBlankString",
                     "description": "Patient name in DICOM PN format, typically LASTNAME^FIRSTNAME."
                 },
                 "birth_date": {
-                    "type": "string",
-                    "pattern": "^\\d{8}$",
-                    "description": "Date of birth in DICOM DA format (YYYYMMDD)."
+                    "$ref": "#/$defs/dicomDate"
                 },
                 "sex": {
                     "type": "string",
@@ -141,14 +149,10 @@
             "description": "Scheduled procedure date/time.",
             "properties": {
                 "date": {
-                    "type": "string",
-                    "pattern": "^\\d{8}$",
-                    "description": "Scheduled date in DICOM DA format (YYYYMMDD)."
+                    "$ref": "#/$defs/dicomDate"
                 },
                 "time": {
-                    "type": "string",
-                    "pattern": "^\\d{6}$",
-                    "description": "Scheduled time in DICOM TM format (HHMMSS)."
+                    "$ref": "#/$defs/dicomTime"
                 }
             },
             "required": [
@@ -162,9 +166,8 @@
             "description": "Requested procedure details.",
             "properties": {
                 "modality": {
-                    "type": "string",
-                    "pattern": "^[A-Z]{2,}$",
-                    "description": "DICOM modality code (for mammography: MG)."
+                    "const": "MG",
+                    "description": "DICOM modality code. This gateway sends mammography (MG) worklist items."
                 },
                 "study_description": {
                     "type": "string",
@@ -181,8 +184,7 @@
             "description": "Worklist item to create.",
             "properties": {
                 "accession_number": {
-                    "type": "string",
-                    "minLength": 1,
+                    "$ref": "#/$defs/nonBlankString",
                     "description": "Accession number for the imaging service request."
                 },
                 "participant": {
@@ -353,8 +355,7 @@
                             "type": "object",
                             "properties": {
                                 "accession_number": {
-                                    "type": "string",
-                                    "minLength": 1,
+                                    "$ref": "#/$defs/nonBlankString",
                                     "description": "Accession number of the worklist item to update."
                                 },
                                 "status": {

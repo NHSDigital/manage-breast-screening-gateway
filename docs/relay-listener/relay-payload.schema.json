@@ -28,8 +28,18 @@
         },
         "dicomDate": {
             "type": "string",
-            "pattern": "^(?:[0-9]{4}(?:(?:0[13578]|1[02])(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)(?:0[1-9]|[12][0-9]|30)|02(?:0[1-9]|1[0-9]|2[0-8]))|(?:[0-9]{2}(?:0[48]|[2468][048]|[13579][26])|(?:0[48]|[2468][048]|[13579][26])00)0229)(?![\\s\\S])",
-            "description": "Calendar date in DICOM DA format (YYYYMMDD), including leap-year rules."
+            "pattern": "^(?!0000)(?:[0-9]{4}(?:(?:0[13578]|1[02])(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)(?:0[1-9]|[12][0-9]|30)|02(?:0[1-9]|1[0-9]|2[0-8]))|(?:[0-9]{2}(?:0[48]|[2468][048]|[13579][26])|(?:0[48]|[2468][048]|[13579][26])00)0229)(?![\\s\\S])",
+            "description": "Calendar date in DICOM DA format (YYYYMMDD), year 0001-9999, including leap-year rules."
+        },
+        "birthDate": {
+            "type": "string",
+            "pattern": "^(?:(?:19[0-9]{2}|[2-9][0-9]{3})(?:(?:0[13578]|1[02])(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)(?:0[1-9]|[12][0-9]|30)|02(?:0[1-9]|1[0-9]|2[0-8]))|(?:(?:19|[2-9][0-9])(?:0[48]|[2468][048]|[13579][26])|(?:[2468][048]|[13579][26])00)0229)(?![\\s\\S])",
+            "description": "Calendar date in DICOM DA format (YYYYMMDD), no earlier than 19000101, including leap-year rules."
+        },
+        "scheduledDate": {
+            "type": "string",
+            "pattern": "^(?:[2-9][0-9]{3}(?:(?:0[13578]|1[02])(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)(?:0[1-9]|[12][0-9]|30)|02(?:0[1-9]|1[0-9]|2[0-8]))|(?:[2-9][0-9](?:0[48]|[2468][048]|[13579][26])|(?:[2468][048]|[13579][26])00)0229)(?![\\s\\S])",
+            "description": "Calendar date in DICOM DA format (YYYYMMDD), year 2000-9999, including leap-year rules."
         },
         "dicomTime": {
             "type": "string",
@@ -118,7 +128,7 @@
                     "description": "Patient name in DICOM PN format, typically LASTNAME^FIRSTNAME."
                 },
                 "birth_date": {
-                    "$ref": "#/$defs/dicomDate"
+                    "$ref": "#/$defs/birthDate"
                 },
                 "sex": {
                     "type": "string",
@@ -146,10 +156,10 @@
         },
         "scheduled": {
             "type": "object",
-            "description": "Scheduled procedure date/time.",
+            "description": "Scheduled procedure date/time. Dates must be in year 2000 or later; scheduling at or after the current date is the sender's responsibility because JSON Schema has no concept of 'today'.",
             "properties": {
                 "date": {
-                    "$ref": "#/$defs/dicomDate"
+                    "$ref": "#/$defs/scheduledDate"
                 },
                 "time": {
                     "$ref": "#/$defs/dicomTime"

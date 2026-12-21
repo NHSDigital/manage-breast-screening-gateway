@@ -117,8 +117,14 @@ class TestRelayPayloadSchema:
         [
             ("participant", "birth_date", "20240230"),
             ("participant", "birth_date", "00000000"),
+            ("participant", "birth_date", "00000101"),
+            ("participant", "birth_date", "18991231"),
             ("participant", "birth_date", "\u0662\u0660\u0662\u0664\u0660\u0661\u0660\u0661"),
             ("participant", "birth_date", "19900101\n"),
+            ("scheduled", "date", "00000000"),
+            ("scheduled", "date", "00000101"),
+            ("scheduled", "date", "19991231"),
+            ("scheduled", "date", "19000101"),
             ("scheduled", "date", "20261345"),
             ("scheduled", "time", "256199"),
             ("scheduled", "time", "999999"),
@@ -163,7 +169,9 @@ class TestRelayPayloadSchema:
     @pytest.mark.parametrize(
         ("section", "field", "value"),
         [
+            ("participant", "birth_date", "19000101"),
             ("participant", "birth_date", "20240229"),
+            ("scheduled", "date", "20000101"),
             ("scheduled", "date", "20000229"),
             ("scheduled", "time", "235959"),
         ],

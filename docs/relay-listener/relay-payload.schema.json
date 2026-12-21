@@ -207,7 +207,7 @@
         },
         "healthAction": {
             "type": "object",
-            "description": "Health check request. The gateway responds with gateway and DB health status.",
+            "description": "Health check request. The gateway responds with listener health status from MWL/PACS port connectivity, disk headroom and, on Windows, service and firewall-rule state. The worklist database is deliberately not checked.",
             "properties": {
                 "schema_version": {
                     "$ref": "#/$defs/schemaVersion"

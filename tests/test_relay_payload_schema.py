@@ -39,6 +39,16 @@ def worklist_item_action(**overrides):
     return payload
 
 
+def update_status_action(status):
+    """Build a worklist.update_status payload for a given status value."""
+    return {
+        "schema_version": 1,
+        "action_id": "action-12345",
+        "action_type": "worklist.update_status",
+        "parameters": {"worklist_item": {"accession_number": "ACC999999", "status": status}},
+    }
+
+
 SUPPORTED_PAYLOADS = {
     "health": {
         "schema_version": 1,
@@ -58,12 +68,7 @@ SUPPORTED_PAYLOADS = {
             "emulate_modality": False,
         },
     ),
-    "worklist.update_status": {
-        "schema_version": 1,
-        "action_id": "action-12345",
-        "action_type": "worklist.update_status",
-        "parameters": {"worklist_item": {"accession_number": "ACC999999", "status": "IN PROGRESS"}},
-    },
+    "worklist.update_status": update_status_action("IN PROGRESS"),
 }
 
 
@@ -104,3 +109,25 @@ class TestRelayPayloadSchema:
         payload = worklist_item_action()
         del payload["parameters"]["worklist_item"]["accession_number"]
         assert not validator.is_valid(payload)
+
+    @pytest.mark.parametrize("status", ["IN PROGRESS", "COMPLETED", "DISCONTINUED"])
+    def test_valid_update_statuses_are_accepted(self, validator, status):
+        """The three canonical worklist statuses validate."""
+        assert validator.is_valid(update_status_action(status))
+
+    @pytest.mark.parametrize(
+        "status",
+        ["", "SCHEDULED", "in progress", "Completed", "IN PROGRESS ", "IN PROGRES", "COMPLETED\n"],
+    )
+    def test_invalid_update_statuses_are_rejected(self, validator, status):
+        """Only the exact canonical status strings validate, with no trailing characters."""
+        assert not validator.is_valid(update_status_action(status))
+
+    def test_malformed_timestamp_is_rejected(self, validator):
+        """A timestamp that is not a valid RFC 3339 date-time fails format validation."""
+        payload = worklist_item_action(timestamp="not-a-date")
+        errors = list(validator.iter_errors(payload))
+        assert errors
+        # The action branches are combined with oneOf, so the format failure
+        # is reported as a child error of the oneOf error.
+        assert any(error.validator == "format" for top_error in errors for error in top_error.context)

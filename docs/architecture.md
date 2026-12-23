@@ -34,7 +34,7 @@ The Relay Listener handles incoming messages from the cloud service via Azure Re
 - Listens on configured Hybrid Connection
 - Processes worklist actions (e.g., create worklist item)
 
-See [Relay Listener documentation](relay-listener/README.md) for details.
+See [Relay Listener documentation](relay-listener/README.md) for details. The payload contract is defined in [relay-payload.schema.json](relay-listener/relay-payload.schema.json).
 
 The gateway bridges on-premises breast screening modalities with the cloud-based Rubie platform.
 

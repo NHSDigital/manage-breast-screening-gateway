@@ -1,0 +1,399 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/NHSDigital/manage-breast-screening-gateway/docs/relay-listener/relay-payload.schema.json",
+    "title": "Relay action payload",
+    "description": "Message sent to the gateway relay listener over Azure Relay. The listener dispatches on action_type and returns a JSON response.",
+    "oneOf": [
+        {
+            "$ref": "#/$defs/healthAction"
+        },
+        {
+            "$ref": "#/$defs/echoAction"
+        },
+        {
+            "$ref": "#/$defs/createWorklistItemAction"
+        },
+        {
+            "$ref": "#/$defs/createTestWorklistItemAction"
+        },
+        {
+            "$ref": "#/$defs/updateWorklistItemStatusAction"
+        }
+    ],
+    "$defs": {
+        "nonBlankString": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "String containing at least one non-whitespace character."
+        },
+        "dicomDate": {
+            "type": "string",
+            "pattern": "^(?!0000)(?:[0-9]{4}(?:(?:0[13578]|1[02])(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)(?:0[1-9]|[12][0-9]|30)|02(?:0[1-9]|1[0-9]|2[0-8]))|(?:[0-9]{2}(?:0[48]|[2468][048]|[13579][26])|(?:0[48]|[2468][048]|[13579][26])00)0229)(?![\\s\\S])",
+            "description": "Calendar date in DICOM DA format (YYYYMMDD), year 0001-9999, including leap-year rules."
+        },
+        "birthDate": {
+            "type": "string",
+            "pattern": "^(?:(?:19[0-9]{2}|[2-9][0-9]{3})(?:(?:0[13578]|1[02])(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)(?:0[1-9]|[12][0-9]|30)|02(?:0[1-9]|1[0-9]|2[0-8]))|(?:(?:19|[2-9][0-9])(?:0[48]|[2468][048]|[13579][26])|(?:[2468][048]|[3579][26])00)0229)(?![\\s\\S])",
+            "description": "Calendar date in DICOM DA format (YYYYMMDD), no earlier than 19000101, including leap-year rules."
+        },
+        "scheduledDate": {
+            "type": "string",
+            "pattern": "^(?:[2-9][0-9]{3}(?:(?:0[13578]|1[02])(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)(?:0[1-9]|[12][0-9]|30)|02(?:0[1-9]|1[0-9]|2[0-8]))|(?:[2-9][0-9](?:0[48]|[2468][048]|[13579][26])|(?:[2468][048]|[3579][26])00)0229)(?![\\s\\S])",
+            "description": "Calendar date in DICOM DA format (YYYYMMDD), year 2000-9999, including leap-year rules."
+        },
+        "dicomTime": {
+            "type": "string",
+            "pattern": "^(?:[01][0-9]|2[0-3])[0-5][0-9][0-5][0-9](?![\\s\\S])",
+            "description": "Time in DICOM TM format (HHMMSS), with valid hour/minute/second ranges."
+        },
+        "echoAction": {
+            "type": "object",
+            "description": "Diagnostic echo request. The gateway responds with the payload it received.",
+            "properties": {
+                "schema_version": {
+                    "$ref": "#/$defs/schemaVersion"
+                },
+                "action_id": {
+                    "$ref": "#/$defs/actionId"
+                },
+                "action_type": {
+                    "const": "echo"
+                },
+                "message": {
+                    "type": "string",
+                    "description": "Arbitrary message echoed back by the gateway."
+                }
+            },
+            "required": [
+                "action_type"
+            ],
+            "additionalProperties": true
+        },
+        "actionId": {
+            "$ref": "#/$defs/nonBlankString",
+            "description": "Identifier for the action/message."
+        },
+        "schemaVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Payload schema version."
+        },
+        "sourceSystemUrl": {
+            "type": "string",
+            "description": "Base URL of the system that created the action. When present, the gateway validates it as a Rubie URL or localhost.",
+            "anyOf": [
+                {
+                    "format": "uri",
+                    "pattern": "^https://(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\\.)*run-breast-screening\\.nhs\\.uk(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?(?:/[^\\r\\n]*)?(?![\\s\\S])"
+                },
+                {
+                    "format": "uri",
+                    "pattern": "^https?://localhost(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?(?:/[^\\r\\n]*)?(?![\\s\\S])"
+                }
+            ]
+        },
+        "sourceReference": {
+            "type": "object",
+            "description": "References to source records in the originating system.",
+            "properties": {
+                "appointment_id": {
+                    "type": "string",
+                    "description": "Appointment identifier in the source system, or \"null\" when no appointment is associated (for example a test action)."
+                },
+                "participant_id": {
+                    "$ref": "#/$defs/nonBlankString",
+                    "description": "Participant identifier used by the source system."
+                }
+            },
+            "required": [
+                "appointment_id",
+                "participant_id"
+            ],
+            "additionalProperties": true
+        },
+        "participant": {
+            "type": "object",
+            "description": "Participant demographics used to populate the DICOM worklist item.",
+            "properties": {
+                "nhs_number": {
+                    "$ref": "#/$defs/nonBlankString",
+                    "description": "Legacy participant identifier field (retained for backward compatibility)."
+                },
+                "patient_id": {
+                    "$ref": "#/$defs/nonBlankString",
+                    "description": "Participant identifier written to PatientID. Preferred over nhs_number."
+                },
+                "name": {
+                    "$ref": "#/$defs/nonBlankString",
+                    "description": "Patient name in DICOM PN format, typically LASTNAME^FIRSTNAME."
+                },
+                "birth_date": {
+                    "$ref": "#/$defs/birthDate"
+                },
+                "sex": {
+                    "type": "string",
+                    "enum": ["F", "M", "O", ""],
+                    "description": "Patient sex in DICOM format (for example F, M, O), or empty when unknown."
+                }
+            },
+            "required": [
+                "name",
+                "birth_date"
+            ],
+            "anyOf": [
+                {
+                    "required": [
+                        "patient_id"
+                    ]
+                },
+                {
+                    "required": [
+                        "nhs_number"
+                    ]
+                }
+            ],
+            "additionalProperties": true
+        },
+        "scheduled": {
+            "type": "object",
+            "description": "Scheduled procedure date/time. Dates must be in year 2000 or later; scheduling at or after the current date is the sender's responsibility because JSON Schema has no concept of 'today'.",
+            "properties": {
+                "date": {
+                    "$ref": "#/$defs/scheduledDate"
+                },
+                "time": {
+                    "$ref": "#/$defs/dicomTime"
+                }
+            },
+            "required": [
+                "date",
+                "time"
+            ],
+            "additionalProperties": true
+        },
+        "procedure": {
+            "type": "object",
+            "description": "Requested procedure details.",
+            "properties": {
+                "modality": {
+                    "const": "MG",
+                    "description": "DICOM modality code. This gateway sends mammography (MG) worklist items."
+                },
+                "study_description": {
+                    "type": "string",
+                    "description": "Study description shown on the modality worklist."
+                }
+            },
+            "required": [
+                "modality"
+            ],
+            "additionalProperties": true
+        },
+        "worklistItem": {
+            "type": "object",
+            "description": "Worklist item to create.",
+            "properties": {
+                "accession_number": {
+                    "$ref": "#/$defs/nonBlankString",
+                    "description": "Accession number for the imaging service request."
+                },
+                "participant": {
+                    "$ref": "#/$defs/participant"
+                },
+                "scheduled": {
+                    "$ref": "#/$defs/scheduled"
+                },
+                "procedure": {
+                    "$ref": "#/$defs/procedure"
+                }
+            },
+            "required": [
+                "accession_number",
+                "participant",
+                "scheduled",
+                "procedure"
+            ],
+            "additionalProperties": true
+        },
+        "healthAction": {
+            "type": "object",
+            "description": "Health check request. The gateway responds with listener health status from MWL/PACS port connectivity, disk headroom and, on Windows, service and firewall-rule state. The worklist database is deliberately not checked.",
+            "properties": {
+                "schema_version": {
+                    "$ref": "#/$defs/schemaVersion"
+                },
+                "action_id": {
+                    "$ref": "#/$defs/actionId"
+                },
+                "action_type": {
+                    "const": "health"
+                }
+            },
+            "required": [
+                "action_id",
+                "action_type"
+            ],
+            "additionalProperties": true
+        },
+        "createWorklistItemAction": {
+            "type": "object",
+            "description": "Create a modality worklist item for a real appointment.",
+            "properties": {
+                "schema_version": {
+                    "$ref": "#/$defs/schemaVersion"
+                },
+                "action_id": {
+                    "$ref": "#/$defs/actionId"
+                },
+                "action_type": {
+                    "const": "worklist.create_item"
+                },
+                "timestamp": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Time the action was created (ISO 8601)."
+                },
+                "source_system": {
+                    "type": "string",
+                    "description": "Name of the originating system."
+                },
+                "source_system_url": {
+                    "$ref": "#/$defs/sourceSystemUrl"
+                },
+                "source_reference": {
+                    "$ref": "#/$defs/sourceReference"
+                },
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "worklist_item": {
+                            "$ref": "#/$defs/worklistItem"
+                        }
+                    },
+                    "required": [
+                        "worklist_item"
+                    ],
+                    "additionalProperties": true
+                }
+            },
+            "required": [
+                "action_id",
+                "action_type",
+                "parameters"
+            ],
+            "additionalProperties": true
+        },
+        "createTestWorklistItemAction": {
+            "type": "object",
+            "description": "Create a test worklist item. May optionally be processed by the internal modality emulator; internally emulated items are hidden from normal modality C-FIND queries.",
+            "properties": {
+                "schema_version": {
+                    "$ref": "#/$defs/schemaVersion"
+                },
+                "action_id": {
+                    "$ref": "#/$defs/actionId"
+                },
+                "action_type": {
+                    "const": "worklist.create_test_item"
+                },
+                "timestamp": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Time the action was created (ISO 8601)."
+                },
+                "source_system": {
+                    "type": "string",
+                    "description": "Name of the originating system."
+                },
+                "source_system_url": {
+                    "$ref": "#/$defs/sourceSystemUrl"
+                },
+                "source_reference": {
+                    "$ref": "#/$defs/sourceReference"
+                },
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "worklist_item": {
+                            "$ref": "#/$defs/worklistItem"
+                        },
+                        "emulate_modality": {
+                            "type": "boolean",
+                            "default": true,
+                            "description": "When true (default), the gateway emulates modality processing and marks the item as an internal test item. When false, the item is left visible for a real modality."
+                        }
+                    },
+                    "required": [
+                        "worklist_item"
+                    ],
+                    "additionalProperties": true
+                }
+            },
+            "required": [
+                "action_id",
+                "action_type",
+                "parameters"
+            ],
+            "additionalProperties": true
+        },
+        "updateWorklistItemStatusAction": {
+            "type": "object",
+            "description": "Update the status of an existing worklist item identified by accession number.",
+            "properties": {
+                "schema_version": {
+                    "$ref": "#/$defs/schemaVersion"
+                },
+                "action_id": {
+                    "$ref": "#/$defs/actionId"
+                },
+                "action_type": {
+                    "const": "worklist.update_status"
+                },
+                "timestamp": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Time the action was created (ISO 8601)."
+                },
+                "source_system": {
+                    "type": "string",
+                    "description": "Name of the originating system."
+                },
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "worklist_item": {
+                            "type": "object",
+                            "properties": {
+                                "accession_number": {
+                                    "$ref": "#/$defs/nonBlankString",
+                                    "description": "Accession number of the worklist item to update."
+                                },
+                                "status": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "pattern": "^(?:[Ii][Nn] [Pp][Rr][Oo][Gg][Rr][Ee][Ss][Ss]|[Cc][Oo][Mm][Pp][Ll][Ee][Tt][Ee][Dd]|[Dd][Ii][Ss][Cc][Oo][Nn][Tt][Ii][Nn][Uu][Ee][Dd])$(?![\\s\\S])",
+                                    "description": "New worklist item status: IN PROGRESS, COMPLETED, or DISCONTINUED (case-insensitive)."
+                                }
+                            },
+                            "required": [
+                                "accession_number",
+                                "status"
+                            ],
+                            "additionalProperties": true
+                        }
+                    },
+                    "required": [
+                        "worklist_item"
+                    ],
+                    "additionalProperties": true
+                }
+            },
+            "required": [
+                "action_id",
+                "action_type",
+                "parameters"
+            ],
+            "additionalProperties": true
+        }
+    }
+}

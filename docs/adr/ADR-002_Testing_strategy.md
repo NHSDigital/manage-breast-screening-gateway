@@ -27,7 +27,8 @@ Integration tests also run the Gateway server in a separate Python Thread in ord
 The test suite is modular and fast.
 Unit tests can be run in isolation with `make test-unit`.
 Integration tests can also be run in isolation with `make test-integration`
-The entire suite can be run with `make test`
+Contract tests are run in isolation with `make test-contract`; they are excluded from the unit and integration test commands
+The full unit and integration suite can be run with `make test`
 
 ### Positive Consequences
 

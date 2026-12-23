@@ -42,9 +42,11 @@ make test
 ```bash
 make help          # Show all available commands
 make config        # Set up development environment
-make test          # Run all tests (unit + lint)
-make test-unit     # Run unit tests only
-make test-lint     # Run linting only
+make test             # Run all tests (unit + integration + lint)
+make test-unit        # Run unit tests only
+make test-integration # Run integration tests only
+make test-contract    # Run contract tests only
+make test-lint        # Run linting only
 make clean         # Clean up build artifacts
 make githooks-run  # Run pre-commit hooks manually
 ```
@@ -72,8 +74,14 @@ manage-breast-screening-gateway/
 # All tests
 make test
 
-# Unit tests
+# Unit tests (contract tests are excluded)
 make test-unit
+
+# Integration tests (contract tests are excluded)
+make test-integration
+
+# Contract tests
+make test-contract
 
 # Linting (ruff + pyright)
 make test-lint

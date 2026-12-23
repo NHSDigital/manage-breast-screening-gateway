@@ -36,7 +36,7 @@ jobs:
         run: uv sync --all-extras
 
       - name: Run tests
-        run: uv run pytest --html=reports/index.html --self-contained-html
+        run: uv run pytest -m "not contract" --html=reports/index.html --self-contained-html
 
       - name: Upload coverage reports
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1

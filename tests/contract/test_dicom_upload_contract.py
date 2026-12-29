@@ -57,6 +57,7 @@ def _dicom_bytes(sop_instance_uid: str) -> bytes:
     ds.SOPInstanceUID = sop_instance_uid
     ds.SOPClassUID = "1.2.840.10008.5.1.4.1.1.2"  # gitleaks:allow
     ds.PatientID = "99912345"
+    ds.AccessionNumber = "PACT000001"
     ds.StudyInstanceUID = "1.2.840.10008.5.1.4.1.1.2"  # gitleaks:allow
     ds.SeriesInstanceUID = "1.2.840.10008.5.1.4.1.1.2.1"  # gitleaks:allow
     ds.StudyDate = "20240101"

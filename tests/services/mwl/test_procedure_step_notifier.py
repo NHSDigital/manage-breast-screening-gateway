@@ -28,6 +28,15 @@ class TestNotify:
         assert kwargs["timeout"] == 5
 
     @patch(f"{MODULE}.requests.patch")
+    def test_reports_to_the_source_system_when_given_a_base_url(self, mock_patch, _auth):
+        mock_patch.return_value.status_code = 200
+
+        notifier = ProcedureStepNotifier(api_endpoint="http://api.example/api/v1/dicom")
+        notifier.notify("action-123", "IN PROGRESS", "1.2.3", None, base_url="https://other.example")
+
+        assert mock_patch.call_args.args[0] == "https://other.example/api/v1/dicom/action-123/procedure-step"
+
+    @patch(f"{MODULE}.requests.patch")
     def test_notify_in_background_reports_off_the_calling_thread(self, mock_patch, _auth):
         mock_patch.return_value.status_code = 200
 

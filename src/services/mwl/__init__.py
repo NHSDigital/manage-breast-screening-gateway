@@ -18,7 +18,9 @@ class MWLStatus(Enum):
 
 class MWLStatusManager:
     REVERSED_TRANSITIONS = {
-        MWLStatus.IN_PROGRESS: [MWLStatus.SCHEDULED],
+        # IN PROGRESS from IN PROGRESS: an image can arrive (and mark the item in progress) before
+        # the corresponding N-CREATE
+        MWLStatus.IN_PROGRESS: [MWLStatus.SCHEDULED, MWLStatus.IN_PROGRESS],
         MWLStatus.COMPLETED: [MWLStatus.IN_PROGRESS],
         MWLStatus.DISCONTINUED: [MWLStatus.SCHEDULED, MWLStatus.IN_PROGRESS],
     }

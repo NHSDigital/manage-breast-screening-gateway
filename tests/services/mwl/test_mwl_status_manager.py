@@ -10,7 +10,7 @@ from services.mwl import (
 @pytest.mark.parametrize(
     ("status", "expected_current_statuses", "expected_next_status"),
     [
-        (MWLStatus.IN_PROGRESS, ["SCHEDULED"], "IN PROGRESS"),
+        (MWLStatus.IN_PROGRESS, ["SCHEDULED", "IN PROGRESS"], "IN PROGRESS"),
         (MWLStatus.COMPLETED, ["IN PROGRESS"], "COMPLETED"),
         (
             MWLStatus.DISCONTINUED,

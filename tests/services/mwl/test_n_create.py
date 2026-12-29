@@ -1,4 +1,4 @@
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 from pydicom.dataset import Dataset
@@ -24,11 +24,15 @@ class TestNCreate:
         storage = MagicMock()
         storage.mpps_instance_exists.return_value = False
         storage.update_status.return_value = "source-msg-id"
+        storage.get_source_attributes.return_value = ("source-msg-id", None)
         return storage
 
-    @pytest.fixture
+    @pytest.fixture(autouse=True)
     def notifier(self):
-        return MagicMock()
+        """Never let a unit test report to a real API."""
+        notifier = MagicMock()
+        with patch("services.mwl.n_create.ProcedureStepNotifier", return_value=notifier):
+            yield notifier
 
     @pytest.fixture
     def event(self, sop_instance_uid):
@@ -140,8 +144,19 @@ class TestNCreate:
 
         assert status == SUCCESS
         notifier.notify_in_background.assert_called_once_with(
-            "source-msg-id", "IN PROGRESS", sop_instance_uid, "2026-12-16T10:42:00"
+            "source-msg-id", "IN PROGRESS", sop_instance_uid, "2026-12-16T10:42:00", base_url=None
         )
+
+    def test_ncreate_reports_to_the_rubie_instance_that_created_the_item(
+        self, storage, notifier, event, sop_instance_uid
+    ):
+        """The report goes to the item's source system, not just the configured default."""
+        storage.get_source_attributes.return_value = ("source-msg-id", "https://rubie.example")
+
+        status, _ = NCreate(storage).call(event)
+
+        assert status == SUCCESS
+        assert notifier.notify_in_background.call_args.kwargs["base_url"] == "https://rubie.example"
 
     def test_ncreate_does_not_notify_for_unknown_accession(self, storage, notifier, event):
         """Don't tell Rubie about an item it doesn't know about."""

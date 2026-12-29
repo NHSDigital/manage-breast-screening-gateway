@@ -68,8 +68,13 @@ class NCreate:
                 accession_number, MWLStatus.IN_PROGRESS.value, ds.SOPInstanceUID
             ):
                 logger.info("Worklist item updated: %s -> %s", accession_number, MWLStatus.IN_PROGRESS.value)
+                _, source_system_url = self.storage.get_source_attributes(accession_number)
                 self.notifier.notify_in_background(
-                    source_message_id, MWLStatus.IN_PROGRESS.value, ds.SOPInstanceUID, self._started_at(attr_list)
+                    source_message_id,
+                    MWLStatus.IN_PROGRESS.value,
+                    ds.SOPInstanceUID,
+                    self._started_at(attr_list),
+                    base_url=source_system_url,
                 )
             else:
                 logger.warning("Could not find accession %s in database", accession_number)

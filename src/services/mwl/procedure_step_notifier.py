@@ -25,21 +25,37 @@ class ProcedureStepNotifier:
         self.verify_ssl = verify_ssl
 
     def notify_in_background(
-        self, source_message_id: str, status: str, mpps_instance_uid: str, started_at: str | None
+        self,
+        source_message_id: str,
+        status: str,
+        mpps_instance_uid: str,
+        started_at: str | None,
+        base_url: str | None = None,
     ) -> threading.Thread:
         """Report the step without holding up the DICOM response."""
         thread = threading.Thread(
-            target=self.notify, args=(source_message_id, status, mpps_instance_uid, started_at), daemon=True
+            target=self.notify,
+            args=(source_message_id, status, mpps_instance_uid, started_at, base_url),
+            daemon=True,
         )
         thread.start()
         return thread
 
-    def notify(self, source_message_id: str, status: str, mpps_instance_uid: str, started_at: str | None) -> bool:
+    def notify(
+        self,
+        source_message_id: str,
+        status: str,
+        mpps_instance_uid: str,
+        started_at: str | None,
+        base_url: str | None = None,
+    ) -> bool:
+        """Report the step to the Rubie instance that created the worklist item (base_url), or the default."""
+        api_endpoint = config.cloud_api_endpoint(base_url) if base_url else self.api_endpoint
         try:
             logger.info(f"Reporting procedure step {status} for action {source_message_id}")
 
             response = requests.patch(
-                f"{self.api_endpoint}/{source_message_id}/procedure-step",
+                f"{api_endpoint}/{source_message_id}/procedure-step",
                 json={"status": status, "mpps_instance_uid": mpps_instance_uid, "started_at": started_at},
                 timeout=self.timeout,
                 verify=self.verify_ssl,

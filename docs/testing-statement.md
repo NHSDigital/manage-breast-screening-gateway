@@ -59,12 +59,15 @@ Every pull request and every merge to `main` runs the following in GitHub Action
 | Test | Static type checking | pyright |
 | Scheduled | Static application security testing (SAST) | CodeQL (weekly) |
 
+On `main`, a `publish-pacts` job additionally generates the consumer Pact files and publishes them as the `gateway-pacts` workflow artifact (retained for 90 days) for provider verification in the Rubie codebase (`dtos-manage-breast-screening`).
+
 ## 5. Test evidence
 
 - **Per-run evidence:** the GitHub Actions run for each PR and each `main` build records the full test output, pass/fail status, and coverage upload. These are retained against the commit and pull request.
 - **Coverage trend:** reported to Codecov, giving per-file coverage and change-over-time.
 - **Local reproduction:** the full unit/integration suite is `make test`; subsets are `make test-unit`, `make test-integration`, and `make test-contract`. Coverage HTML is written to `htmlcov/`.
 - **Published report:** a human-readable test report is published to GitHub Pages on every `main` build and is available at <https://nhsdigital.github.io/manage-breast-screening-gateway/>. This gives assurance reviewers a stable link to the latest results without navigating CI logs, and is refreshed automatically per build.
+- **Published pacts:** the `gateway-pacts` artifact on each `main` build contains the generated consumer Pact JSON files (`manage-breast-screening-gateway-manage-breast-screening-api.json` and `manage-breast-screening-gateway-manage-breast-screening.json`) for cross-repo provider verification.
 
 ## 6. What is NOT covered by automated testing
 

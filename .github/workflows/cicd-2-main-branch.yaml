@@ -66,6 +66,53 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
+  # Publish the generated consumer pact files on main so the Rubie codebase
+  # (dtos-manage-breast-screening) can run provider verification against them.
+  publish-pacts:
+    name: Publish contract pacts
+    needs: test-stage
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Read tool versions
+        id: tool-versions
+        run: |
+          echo "python=$(awk '/^python / {print $2}' .tool-versions)" >> "$GITHUB_OUTPUT"
+          echo "uv=$(awk '/^uv / {print $2}' .tool-versions)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ steps.tool-versions.outputs.python }}
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          version: ${{ steps.tool-versions.outputs.uv }}
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --all-extras
+
+      - name: Generate consumer pact files
+        run: |
+          uv run pytest -q --no-cov \
+            tests/contract/test_dicom_upload_contract.py \
+            tests/contract/test_relay_listener_contract.py
+        env:
+          PACT_DO_NOT_TRACK: "true"
+
+      - name: Upload pacts artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gateway-pacts
+          path: tests/contract/pacts/*.json
+          retention-days: 90
+          if-no-files-found: error
+
   # Resolve the latest release tag once so downstream jobs can consume it.
   resolve:
     name: Resolve deployment targets

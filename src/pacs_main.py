@@ -44,7 +44,7 @@ def main():
         allowed_calling_aets=config.pacs_allowed_calling_aets(),
     )
 
-    configure_telemetry(service_name="pacs-server")
+    configure_telemetry(service_name="pacs-server", ae_title=pacs_aet)
 
     try:
         pacs_server.start()

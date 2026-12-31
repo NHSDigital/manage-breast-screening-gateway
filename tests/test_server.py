@@ -61,14 +61,16 @@ class TestPACSServer:
         assert Verification in add_context_calls
         assert DigitalMammographyXRayImageStorageForPresentation in add_context_calls
         assert DigitalMammographyXRayImageStorageForProcessing in add_context_calls
-        mock_ae.return_value.start_server.assert_called_once_with(
-            ("0.0.0.0", 4244),
-            block=True,
-            evt_handlers=[
-                (evt.EVT_C_ECHO, mock_c_echo.return_value.call),
-                (evt.EVT_C_STORE, mock_c_store.return_value.call),
-            ],
-        )
+        mock_ae.return_value.start_server.assert_called_once()
+        args, kwargs = mock_ae.return_value.start_server.call_args
+        assert args[0] == ("0.0.0.0", 4244)
+        assert kwargs["block"] is True
+        assert kwargs["evt_handlers"][0][0] == evt.EVT_ACCEPTED
+        assert kwargs["evt_handlers"][1][0] == evt.EVT_REJECTED
+        assert kwargs["evt_handlers"][2][0] == evt.EVT_RELEASED
+        assert kwargs["evt_handlers"][3][0] == evt.EVT_ABORTED
+        assert (evt.EVT_C_ECHO, mock_c_echo.return_value.call) in kwargs["evt_handlers"]
+        assert (evt.EVT_C_STORE, mock_c_store.return_value.call) in kwargs["evt_handlers"]
 
     @patch(f"{PACSServer.__module__}.AE")
     def test_start_with_allowed_calling_aets(self, mock_ae, *_):
@@ -149,9 +151,12 @@ class TestMWLServer:
         args, kwargs = mock_ae_instance.start_server.call_args
         assert args[0] == ("0.0.0.0", 4243)
         assert kwargs["block"] is True
-        assert "evt_handlers" in kwargs
+        assert kwargs["evt_handlers"][0][0] == evt.EVT_ACCEPTED
+        assert kwargs["evt_handlers"][1][0] == evt.EVT_REJECTED
+        assert kwargs["evt_handlers"][2][0] == evt.EVT_RELEASED
+        assert kwargs["evt_handlers"][3][0] == evt.EVT_ABORTED
         assert (evt.EVT_C_ECHO, mock_c_echo.return_value.call) in kwargs["evt_handlers"]
-        assert len(kwargs["evt_handlers"]) == 4
+        assert len(kwargs["evt_handlers"]) == 8
 
     @patch(f"{MWLServer.__module__}.AE")
     def test_start_with_allowed_calling_aets(self, mock_ae, _):

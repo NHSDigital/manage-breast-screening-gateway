@@ -23,6 +23,7 @@ from services.mwl.c_find import CFind
 from services.mwl.n_create import NCreate
 from services.mwl.n_set import NSet
 from services.storage import MWLStorage, PACSStorage
+from telemetry import calling_aet
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +35,30 @@ def _restrict_calling_aets(ae: AE, allowed_calling_aets: list[str]):
         logger.info(f"Accepting associations only from calling AE titles: {', '.join(allowed_calling_aets)}")
     else:
         logger.info("Accepting associations from any calling AE title")
+
+
+def _calling_aet_from_event(event: evt.Event) -> str:
+    ae_title = event.assoc.requestor.ae_title
+    if isinstance(ae_title, bytes):
+        ae_title = ae_title.decode("ascii", errors="ignore")
+    return str(ae_title).strip()
+
+
+def _record_calling_aet(event: evt.Event) -> None:
+    calling_aet.set(_calling_aet_from_event(event))
+
+
+def _clear_calling_aet(event: evt.Event) -> None:
+    calling_aet.set(None)
+
+
+def _log_rejected_calling_aet(event: evt.Event) -> None:
+    """Tag and log rejected associations so unknown callers are queryable."""
+    token = calling_aet.set(_calling_aet_from_event(event))
+    try:
+        logger.warning(f"Rejecting association from calling AE title: {calling_aet.get()}")
+    finally:
+        calling_aet.reset(token)
 
 
 class PACSServer:
@@ -87,6 +112,10 @@ class PACSServer:
         self.ae.add_supported_context(DigitalMammographyXRayImageStorageForProcessing, transfer_syntaxes)
 
         handlers = [
+            (evt.EVT_ACCEPTED, _record_calling_aet),
+            (evt.EVT_REJECTED, _log_rejected_calling_aet),
+            (evt.EVT_RELEASED, _clear_calling_aet),
+            (evt.EVT_ABORTED, _clear_calling_aet),
             (evt.EVT_C_ECHO, CEcho().call),
             (evt.EVT_C_STORE, CStore(self.storage, mwl_storage=self.mwl_storage).call),
         ]
@@ -144,6 +173,10 @@ class MWLServer:
         self.ae.add_supported_context(ModalityPerformedProcedureStep)
 
         handlers = [
+            (evt.EVT_ACCEPTED, _record_calling_aet),
+            (evt.EVT_REJECTED, _log_rejected_calling_aet),
+            (evt.EVT_RELEASED, _clear_calling_aet),
+            (evt.EVT_ABORTED, _clear_calling_aet),
             (evt.EVT_C_ECHO, CEcho().call),
             (evt.EVT_C_FIND, CFind(self.storage).call),
             (evt.EVT_N_CREATE, NCreate(self.storage).call),

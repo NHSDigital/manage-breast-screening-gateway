@@ -39,7 +39,7 @@ def main():
         allowed_calling_aets=config.mwl_allowed_calling_aets(),
     )
 
-    configure_telemetry(service_name="mwl-server")
+    configure_telemetry(service_name="mwl-server", ae_title=mwl_aet)
 
     try:
         mwl_server.start()

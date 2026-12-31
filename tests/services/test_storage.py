@@ -558,9 +558,21 @@ class TestMWLStorage:
     def test_update_status_returns_none_on_wrong_state(self, mwl_storage, result):
         """MWL storage: Update status returns none on wrong state."""
         item = self._insert_item(mwl_storage, result)
-        mwl_storage.update_status(item.accession_number, "IN PROGRESS")
 
-        assert mwl_storage.update_status(item.accession_number, "IN PROGRESS") is None
+        assert mwl_storage.update_status(item.accession_number, "COMPLETED") is None
+        assert mwl_storage.get_worklist_item(item.accession_number).status == "SCHEDULED"
+
+    def test_update_status_attaches_mpps_to_an_item_already_in_progress(self, mwl_storage, result):
+        """MWL storage: an image arriving before the N-CREATE must not stop the MPPS UID being recorded."""
+        item = self._insert_item(mwl_storage, result)
+        mwl_storage.update_status(item.accession_number, "IN PROGRESS")  # C-STORE got there first
+
+        returned = mwl_storage.update_status(item.accession_number, "IN PROGRESS", mpps_instance_uid="some-uid")
+
+        assert returned == item.source_message_id
+        updated = mwl_storage.get_worklist_item(item.accession_number)
+        assert updated.status == "IN PROGRESS"
+        assert updated.mpps_instance_uid == "some-uid"
 
     def test_update_study_instance_uid(self, mwl_storage, result):
         """MWL storage: Update study instance UID."""

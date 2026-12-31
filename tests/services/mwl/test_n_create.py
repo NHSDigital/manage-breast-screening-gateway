@@ -1,4 +1,4 @@
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 from pydicom.dataset import Dataset
@@ -24,7 +24,15 @@ class TestNCreate:
         storage = MagicMock()
         storage.mpps_instance_exists.return_value = False
         storage.update_status.return_value = "source-msg-id"
+        storage.get_source_attributes.return_value = ("source-msg-id", None)
         return storage
+
+    @pytest.fixture(autouse=True)
+    def notifier(self):
+        """Never let a unit test report to a real API."""
+        notifier = MagicMock()
+        with patch("services.mwl.n_create.ProcedureStepNotifier", return_value=notifier):
+            yield notifier
 
     @pytest.fixture
     def event(self, sop_instance_uid):
@@ -116,11 +124,45 @@ class TestNCreate:
         assert status == PROCESSING_FAILURE
         assert ds is None
 
-    def test_ncreate_missing_accession_number(self, storage, event):
-        """N-CREATE missing accession number."""
+    def test_ncreate_acknowledges_an_unscheduled_procedure(self, storage, notifier, event):
+        """No accession number means a patient registered on the modality; accept and ignore it."""
         del event.attribute_list.ScheduledStepAttributesSequence[0].AccessionNumber
 
-        status, ds = NCreate(storage).call(event)
+        status, ds = NCreate(storage, notifier).call(event)
 
-        assert status == MISSING_ATTRIBUTE
-        assert ds is None
+        assert status == SUCCESS
+        assert ds is not None
+        storage.update_status.assert_not_called()
+        notifier.notify_in_background.assert_not_called()
+
+    def test_ncreate_notifies_manage_that_imaging_started(self, storage, notifier, event, sop_instance_uid):
+        """A started step is reported."""
+        event.attribute_list.PerformedProcedureStepStartDate = "20261216"
+        event.attribute_list.PerformedProcedureStepStartTime = "104200"
+
+        status, _ = NCreate(storage, notifier).call(event)
+
+        assert status == SUCCESS
+        notifier.notify_in_background.assert_called_once_with(
+            "source-msg-id", "IN PROGRESS", sop_instance_uid, "2026-12-16T10:42:00", base_url=None
+        )
+
+    def test_ncreate_reports_to_the_rubie_instance_that_created_the_item(
+        self, storage, notifier, event, sop_instance_uid
+    ):
+        """The report goes to the item's source system, not just the configured default."""
+        storage.get_source_attributes.return_value = ("source-msg-id", "https://rubie.example")
+
+        status, _ = NCreate(storage).call(event)
+
+        assert status == SUCCESS
+        assert notifier.notify_in_background.call_args.kwargs["base_url"] == "https://rubie.example"
+
+    def test_ncreate_does_not_notify_for_unknown_accession(self, storage, notifier, event):
+        """Don't tell Rubie about an item it doesn't know about."""
+        storage.update_status.return_value = None
+
+        status, _ = NCreate(storage, notifier).call(event)
+
+        assert status == SUCCESS
+        notifier.notify_in_background.assert_not_called()

@@ -613,7 +613,7 @@ class MWLStorage(Storage):
 
             return True
 
-    def get_source_attributes(self, accession_number: str) -> tuple | None:
+    def get_source_attributes(self, accession_number: str) -> tuple[Optional[str], Optional[str]]:
         """
         Get the source_message_id and source_system_url for a worklist item by accession number.
         """

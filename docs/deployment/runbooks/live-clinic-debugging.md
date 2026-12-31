@@ -98,7 +98,7 @@ on `traces` and `exceptions`; `cloud_RoleInstance` is the VM hostname):
 union traces, exceptions
 | where timestamp > ago(1h) and cloud_RoleName in ('mwl-server', 'pacs-server')
 | where customDimensions.calling_aet == 'RUBIE_MAMMO_01'
-| project timestamp, cloud_RoleName, cloud_RoleInstance, customDimensions.ae_title, customDimensions.calling_aet, message
+| project timestamp, cloud_RoleName, cloud_RoleInstance, customDimensions.ae_title, customDimensions.calling_aet, message = coalesce(message, outerMessage)
 | order by timestamp desc
 ```
 

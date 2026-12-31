@@ -91,6 +91,17 @@ traces
 | order by timestamp desc
 ```
 
+Filter DICOM telemetry by calling/gateway AE title (stamped as `customDimensions`
+on `traces` and `exceptions`; `cloud_RoleInstance` is the VM hostname):
+
+```kql
+union traces, exceptions
+| where timestamp > ago(1h) and cloud_RoleName in ('mwl-server', 'pacs-server')
+| where customDimensions.calling_aet == 'RUBIE_MAMMO_01'
+| project timestamp, cloud_RoleName, cloud_RoleInstance, customDimensions.ae_title, customDimensions.calling_aet, message
+| order by timestamp desc
+```
+
 > Telemetry is a no-op if `APPLICATIONINSIGHTS_CONNECTION_STRING` wasn't set at
 > deploy time — if queries return nothing at all, fall back to the VM logs and
 > check the deploy log for the "Application Insights resource not found" warning.
